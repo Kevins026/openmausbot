@@ -11,6 +11,7 @@ import { BotAvatar } from "./Avatar";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { MENU_GUTTER, MENU_ICON, MENU_LABEL, MENU_LINE, MENU_NOTE, MENU_ROW, MENU_SEPARATOR, MENU_TRAILING, SIMPLE_MENU_META, SIMPLE_MENU_ROW } from "./menu-recipe";
 import { effortLabel } from "./ModelPicker";
+import { Select } from "./Select";
 
 export type SimpleThinking =
   | { levels: readonly EffortLevel[]; current?: EffortLevel; onPick: (level: EffortLevel) => void; onReset: () => void }
@@ -30,6 +31,8 @@ export interface SimpleMenuActions {
 }
 
 export interface SimpleModelMenuProps extends SimpleMenuActions {
+  selectedToolId?: string;
+  onSelectTool?: (instance: InstanceInfo) => void;
   menu: SimpleMenu;
   query: string;
   bot: Pick<Bot, "name" | "color" | "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "mascotBody">;
@@ -233,10 +236,35 @@ function Thinking({ thinking, labelId }: { thinking: SimpleThinking; labelId: st
 
 export function SimpleModelMenu(props: SimpleModelMenuProps) {
   const { menu, query, idPrefix } = props;
-  const current = menu.current;
+  const tools = menu.tools ?? menu.groups.map(({ instance, label }) => ({ instance, label }));
+  const selectedId = props.selectedToolId ?? menu.current?.instance?.instanceId ?? tools[0]?.instance.instanceId;
+  const selectedTool = tools.find(({ instance }) => instance.instanceId === selectedId) ?? tools[0];
+  const groups = menu.groups.filter(({ instance }) => instance.instanceId === selectedTool?.instance.instanceId);
+  const current = menu.current?.instance?.instanceId === selectedTool?.instance.instanceId ? menu.current : null;
+  const results = query ? groups.reduce((sum, group) => sum + (group.body.kind === "models" ? group.body.rows.length : 0), 0) : null;
   const top = Boolean(current || menu.follow);
   return (
     <div data-simple-model-menu className="flex min-h-0 flex-1 flex-col">
+      {tools.length > 0 && (
+        <div data-simple-tool-section className="shrink-0 border-b border-hairline px-2 pb-2 pt-1.5">
+          <label htmlFor={`${idPrefix}-tool-select`} className="block px-1.5 pb-1.5 text-[11px] font-medium leading-4 text-ink-tertiary">{t("settings.engines.title")}</label>
+          <div className="flex min-w-0 items-center gap-2 px-1.5">
+            {selectedTool && <InstanceProviderMark instance={selectedTool.instance} size={16} subtle />}
+            <Select id={`${idPrefix}-tool-select`} data-simple-tool-select variant="quiet" size="sm" className="min-w-0 flex-1"
+              aria-label={t("settings.engines.title")} aria-controls={`${idPrefix}-models`} value={selectedTool?.instance.instanceId ?? ""}
+              onChange={(event) => {
+                const tool = tools.find(({ instance }) => instance.instanceId === event.target.value);
+                if (tool) props.onSelectTool?.(tool.instance);
+              }}>
+              {tools.map(({ instance, label }) => <option key={instance.instanceId} data-simple-tool={instance.instanceId} value={instance.instanceId}>{label}</option>)}
+            </Select>
+          </div>
+        </div>
+      )}
+      {selectedTool && <div id={`${idPrefix}-model-heading`} data-simple-model-heading className="flex shrink-0 items-center gap-2 px-3.5 pb-1 pt-2 text-[12px] font-medium text-ink-secondary">
+        <span className="min-w-0 truncate">{selectedTool.label}</span>
+        <span className="ms-auto shrink-0 text-[11px] font-normal text-ink-tertiary">{t("model.choose")}</span>
+      </div>}
       {menu.search && (
         <div data-simple-model-search className="group/search flex h-9 shrink-0 items-center gap-2 border-b-[0.5px] border-ink/10 pl-3.5 pr-2">
           <Search size={16} className="shrink-0 text-ink-tertiary group-focus-within/search:text-ink-secondary" aria-hidden="true" />
@@ -254,12 +282,13 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
               <X size={14} aria-hidden="true" />
             </button>
           )}
-          {menu.results !== null && <span role="status" className="sr-only">{t("model.results", { count: menu.results })}</span>}
+          {results !== null && <span role="status" className="sr-only">{t("model.results", { count: results })}</span>}
         </div>
       )}
 
       <div data-simple-models className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain",
-        menu.groups.some((group) => group.body.kind === "models" && group.body.toggle === "less") && "scroll-pt-8 scroll-pb-12")}>
+        groups.some((group) => group.body.kind === "models" && group.body.toggle === "less") && "scroll-pt-8 scroll-pb-12")}
+        id={`${idPrefix}-models`} role="region" aria-labelledby={selectedTool ? `${idPrefix}-model-heading` : undefined}>
         <div className="flex flex-col gap-0.5 p-1.5">
           {current && (
             <button
@@ -296,18 +325,14 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
               </RowLines>
             </button>
           )}
-          {top && menu.groups.length > 0 && <div role="separator" className={MENU_SEPARATOR} />}
+          {top && groups.length > 0 && <div role="separator" className={MENU_SEPARATOR} />}
 
-          {menu.groups.map((group, index) => {
+          {groups.map((group, index) => {
             const labelId = `${idPrefix}-group-${index}`;
-            const expanded = group.body.kind === "models" && group.body.toggle === "less";
             return (
               <div key={group.instance.instanceId} role="group" aria-labelledby={labelId} data-simple-provider={group.instance.instanceId}
                 className={cn("flex flex-col gap-0.5", index > 0 && "mt-1")}>
-                <div id={labelId} className={cn(MENU_LABEL, expanded && "sticky top-0 z-[1] -mx-1.5 bg-menu px-3.5")}>
-                  <Gutter><InstanceProviderMark instance={group.instance} size={14} subtle /></Gutter>
-                  <span className="min-w-0 truncate">{group.label}</span>
-                </div>
+                <div id={labelId} className="sr-only">{group.label}</div>
                 {group.note && <p className={cn(MENU_NOTE, "pl-8 pt-0")}>{group.note}</p>}
                 <GroupBody group={group} props={props} />
               </div>
@@ -321,7 +346,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
             </div>
           )}
           {menu.empty === "none" && <p className={cn(MENU_NOTE, !top && "pt-2")}>{t("model.noProviders")}</p>}
-          {menu.results === 0 && <p className={cn(MENU_NOTE, "py-2")}>{t("model.noMatch", { query: menu.query })}</p>}
+          {results === 0 && <p className={cn(MENU_NOTE, "py-2")}>{t("model.noMatch", { query: menu.query })}</p>}
         </div>
       </div>
 

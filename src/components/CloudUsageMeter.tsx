@@ -1,4 +1,5 @@
 import { useContext, useRef, useState, type ReactNode } from "react";
+import { promotionalNoticesDismissed } from "../../shared/promotional-notices";
 import { ArrowUpRight, Gauge, Loader2, X } from "lucide-react";
 
 import type { CloudPlanBridge, CloudPlanSnapshot, CloudUpgradePreview, CloudUpgradeRefusal } from "../../electron/cloud-account.mjs";
@@ -178,13 +179,13 @@ export function CloudUsageCardView({ usage, meters, band, upgrade, onHide, onSee
 }
 
 export function CloudUsageCard() {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const advanced = useAdvancedMode();
   const { usage, bridge, teamHome } = useCloudUsage();
   const [dismissed, setDismissed] = useState(readUsageCardDismissed);
   const upgrade = useUpgrade(bridge, usage, "app_usage");
   const view = usageCardView({ usage, teamHome, dismissed });
-  if (!view || !usage) return null;
+  if (promotionalNoticesDismissed(state.config?.onboarding) || !view || !usage) return null;
   const hide = () => { rememberUsageCardDismissed(view.dismissKey); setDismissed(view.dismissKey); };
   return (
     <CloudUsageCardView usage={usage} meters={view.meters} band={view.band} upgrade={{ busy: upgrade.busy, note: upgrade.note, onUpgrade: upgrade.start }}

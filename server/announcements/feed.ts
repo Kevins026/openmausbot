@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import bundledFeedJson from "../../announcements/announcements.json" with { type: "json" };
 import { ANNOUNCEMENTS_URL, liveCards, parseAnnouncementFeed, type AnnouncementCard, type AnnouncementFeed } from "../../shared/announcements.ts";
-import { DATA_DIR } from "../config.ts";
+import { DATA_DIR, loadConfig } from "../config.ts";
+import { promotionalNoticesDismissed } from "../../shared/promotional-notices.ts";
 import {
   ANNOUNCEMENTS_DISABLE_ENV, REMOTE_FILE_FETCH_TIMEOUT_MS, REMOTE_FILE_FIRST_WAIT_MS, REMOTE_FILE_RETRY_MS, REMOTE_FILE_TTL_MS, RemoteJsonFile,
   type RemoteFileOptions,
@@ -28,9 +29,11 @@ export function announcementsCachePath(dataDir: string): string {
 
 export interface AnnouncementStoreOptions extends RemoteFileOptions {
   bundled?: AnnouncementFeed;
+  promotionsDismissed?: () => boolean;
 }
 
 export class AnnouncementStore extends RemoteJsonFile<AnnouncementFeed> {
+  readonly promotionsDismissed: () => boolean;
   constructor(options: AnnouncementStoreOptions) {
     super(options, {
       name: "announcements",
@@ -44,11 +47,13 @@ export class AnnouncementStore extends RemoteJsonFile<AnnouncementFeed> {
       },
       updatedAt: (feed) => feed.updatedAt,
     });
+    this.promotionsDismissed = options.promotionsDismissed ?? (() => false);
   }
 
   /** What a page is handed: nothing when switched off, else the cards whose time has not passed. */
   cards(): AnnouncementCard[] {
-    return this.disabled ? [] : liveCards(this.current().cards, this.now);
+    const cards = this.disabled ? [] : liveCards(this.current().cards, this.now);
+    return this.promotionsDismissed() ? cards.filter(card => card.kind !== "sponsor") : cards;
   }
 
   /** A page's ask: the cards now, after waiting a moment for a first download only when nothing was ever fetched. */
@@ -61,5 +66,5 @@ export class AnnouncementStore extends RemoteJsonFile<AnnouncementFeed> {
 let store: AnnouncementStore | undefined;
 
 export function announcementStore(): AnnouncementStore {
-  return store ??= new AnnouncementStore({ dataDir: DATA_DIR });
+  return store ??= new AnnouncementStore({ dataDir: DATA_DIR, promotionsDismissed: () => promotionalNoticesDismissed(loadConfig().onboarding) });
 }

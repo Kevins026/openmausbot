@@ -20,6 +20,16 @@ const feed = (updatedAt: string, cards: unknown[]): AnnouncementFeed => ({ versi
 const bundled = feed("2026-11-01T00:00:00Z", []);
 const answer = (body: unknown, init: ResponseInit = { status: 200 }) => new Response(typeof body === "string" ? body : JSON.stringify(body), init);
 
+it("omits sponsor campaigns for paired clients after promotions are dismissed, keeping useful notices", () => {
+  let dismissed = true;
+  const store = new AnnouncementStore({ dataDir: dataDir(), env: {}, now: () => NOW,
+    bundled: feed("2026-11-01T00:00:00Z", [card("sponsor", { kind: "sponsor" }), card("phone-update")]),
+    promotionsDismissed: () => dismissed });
+  expect(store.cards().map(card => card.id)).toEqual(["phone-update"]);
+  dismissed = false;
+  expect(store.cards().map(card => card.id)).toEqual(["sponsor", "phone-update"]);
+});
+
 function subject(options: { fetch?: typeof fetch; dir?: string; env?: NodeJS.ProcessEnv; bundled?: AnnouncementFeed } = {}) {
   let time = NOW;
   const log = vi.fn();

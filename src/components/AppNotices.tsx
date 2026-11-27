@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { promotionalNoticeSuppressed, promotionalNoticesDismissed } from "../../shared/promotional-notices";
 import { Rocket, Star } from "lucide-react";
 import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import type { CloudOffer } from "../../electron/cloud-home.mjs";
@@ -237,7 +238,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   // A card from the project's announcements file: never in the launch a welcome or MausBot's card took, else the built-in
   // sponsor card's exclusions, and src/lib/announcements.ts's rules for which card and for whom (once per person, one
   // sponsor card a week, none on a branded build).
-  const remoteCards = useAnnouncementCards(!branded);
+  const remoteCards = useAnnouncementCards(!branded && !promotionalNoticesDismissed(record));
   const surface = announcementSurface(local, Boolean(state.config?.cloudHome || viewer?.cloudHome));
   const seenRecord: SeenRecord = { record, desktop: desktopState?.seen ?? [], team };
   const picked = remoteCards.length === 0 ? null : pickAnnouncement(remoteCards, {
@@ -287,8 +288,8 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
       : organization === null || moving === null || afterWelcome === null || mausBotFirst || (desktop && !desktopState) ? null : !organization,
     [ANNOUNCEMENT_NOTICE]: announcementNow,
     [STAR_NOTICE]: !bridge || moving || brandStatus().source === "file" || !usedBefore(state.bots) ? false : moving === null ? null : true,
-  }, id => id === TEAMS_NOTICE ? teamsSeen : id === CLOUD_INTRO ? stage === "done" && !introOpen
-    : id === STAR_NOTICE || id === PRODUCT_HUNT_NOTICE || id === BOAT_OFFER_NOTICE ? noticeSeen(record, id) : false, launch, closed) : null;
+  }, id => promotionalNoticeSuppressed(record, id) || (id === TEAMS_NOTICE ? teamsSeen : id === CLOUD_INTRO ? stage === "done" && !introOpen
+    : id === STAR_NOTICE || id === PRODUCT_HUNT_NOTICE || id === BOAT_OFFER_NOTICE ? noticeSeen(record, id) : false), launch, closed) : null;
 
   const shownKey = notice === CLOUD_TRIAL_NOTICE ? key : notice === ANNOUNCEMENT_NOTICE ? `${notice}:${announcement?.id}` : notice;
   useEffect(() => {

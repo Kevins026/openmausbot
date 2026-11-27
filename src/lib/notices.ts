@@ -1,4 +1,5 @@
 import { hintSeen, hintSeenPatch, type OnboardingStatus } from "@/lib/onboarding";
+import { promotionalNoticeSuppressed } from "../../shared/promotional-notices";
 
 /** "MausBot is better with your team": once per person whom What's new has nothing for (a Team Cloud's members), on every
  * surface but a branded build or an organization's desktop. On a Team Cloud its record is each person's (TEAM_PERSONAL_HINTS). */
@@ -116,7 +117,7 @@ const stored = (id: string): string | null => { try { return localStorage.getIte
 const store = (id: string, value: string) => { try { localStorage.setItem(id, value); } catch {} };
 
 export function noticeSeen(record: OnboardingStatus | undefined, id: string): boolean {
-  return hintSeen(record, id) || stored(id) === "1";
+  return promotionalNoticeSuppressed(record, id) || hintSeen(record, id) || stored(id) === "1";
 }
 
 export function dismissNotice(record: OnboardingStatus | undefined, id: string): { onboarding: { hintsSeen: string[] } } | null {

@@ -99,6 +99,29 @@ afterEach(() => {
 });
 
 describe("choosing a model with the keyboard", () => {
+  it("shows one selected tool in a dropdown and filters its models without saving a model change", async () => {
+    const workbuddy: InstanceInfo = { instanceId: "workbuddy", driverKind: "customAcp", displayName: "WorkBuddy", access: "custom",
+      snapshot: { state: "available", authenticated: true }, models: { default: "auto", options: [{ id: "auto", label: "WorkBuddy default", custom: true }] } };
+    fixture.instances = [claude(three), workbuddy];
+    render();
+    await openWith("click");
+    const select = document.querySelector<HTMLSelectElement>("[data-simple-tool-select]")!;
+    expect(select.tagName).toBe("SELECT");
+    expect(select.value).toBe("claude");
+    expect(select.options).toHaveLength(2);
+    expect(document.querySelector("[role=tablist]")).toBeNull();
+    flushSync(() => {
+      select.value = "workbuddy";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(select.value).toBe("workbuddy");
+    const models = document.querySelector("[data-simple-models]")!;
+    expect(models.querySelector('[aria-label="WorkBuddy default"]')).not.toBeNull();
+    expect(models.textContent).not.toContain("Opus 5.5");
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    expect(menu()).not.toBeNull();
+  });
+
   it("opens from the chip, starts on the current model, moves with the arrows and picks with Enter", async () => {
     fixture.instances = [{ ...claude(three), capabilities: {} }];
     render();

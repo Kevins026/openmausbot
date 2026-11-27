@@ -64,6 +64,7 @@ export interface MenuCurrent {
 }
 
 export interface SimpleMenu {
+  tools?: { instance: InstanceInfo; label: string }[];
   current: MenuCurrent | null;
   follow: boolean;
   groups: MenuGroup[];
@@ -223,6 +224,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
   });
 
   return {
+    tools: ordered.map((instance) => ({ instance, label: heading(instance, listed).label })),
     current: query ? null : currentRow(input),
     follow: !query && bot.follows === false,
     groups,

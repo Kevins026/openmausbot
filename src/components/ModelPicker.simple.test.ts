@@ -169,6 +169,27 @@ beforeEach(() => {
 });
 
 describe("the model picker in Simple mode", () => {
+  it("browses tools above their corresponding models without changing the bot until a model is picked", () => {
+    const workbuddy = engine("workbuddy", "customAcp", "WorkBuddy", "custom", [{ id: "wb-default", label: "WorkBuddy default", custom: true }]);
+    const doubao = engine("doubao", "customAcp", "Doubao", "custom", [{ id: "doubao-default", label: "Doubao default", custom: true }]);
+    fixture.instances = [claude(), workbuddy, doubao];
+    const forBot = bot();
+    const opened = open(forBot);
+    expect(opened.html.indexOf("data-simple-tool-section")).toBeLessThan(opened.html.indexOf("data-simple-models"));
+    expect(opened.html).toContain('data-simple-tool="workbuddy"');
+    expect(opened.html).toContain('data-simple-tool="doubao"');
+    expect(region(opened.html, "data-simple-models", "data-simple-effort-band")).not.toContain("WorkBuddy default");
+    pane(opened)!.props.onSelectTool!(workbuddy);
+    const browsed = render(forBot);
+    const models = region(browsed.html, "data-simple-models", "data-simple-effort-band");
+    expect(models).toContain("WorkBuddy default");
+    expect(models).not.toContain("Doubao default");
+    expect(models).not.toContain("Opus 5.5");
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    pane(browsed)!.props.onPick(workbuddy, "wb-default");
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "setModel", selection: expect.objectContaining({ instanceId: "workbuddy", model: "wb-default" }) }));
+  });
+
   it("opens one calm list: the current model on top, its provider's other models below, then Thinking and a way to accounts", () => {
     const opened = open(bot("high"));
     const html = menu(opened.html);
@@ -202,13 +223,13 @@ describe("the model picker in Simple mode", () => {
     expect(menu(render(forBot).html)).toContain("width:420px");
   });
 
-  it("lists every ready provider at once: the current one first, then sign-ins, API keys and local engines", () => {
+  it("keeps every ready provider in the tool dropdown, including API keys and local engines", () => {
     fixture.instances = [codex, grok, cursor, openaiKey, claudeKey, local, claude()];
     const opened = open(bot());
     expect(list(opened).groups.map((entry) => entry.label))
       .toEqual(["Claude", "OpenAI", "Grok", "Cursor", "OpenAI · API key", "Claude · API key", "pi"]);
     const html = menu(opened.html);
-    for (const name of ["OpenAI", "Grok", "Cursor", "OpenAI · API key", "Claude · API key", "pi"]) expect(html).toContain(`>${name}</span>`);
+    for (const name of ["OpenAI", "Grok", "Cursor", "OpenAI · API key", "Claude · API key", "pi"]) expect(html).toContain(`>${name}</option>`);
     expect(html).not.toContain("data-simple-key");
     expect(html).not.toContain("(API key)");
     expect(labels(opened, "codex")).toEqual(["GPT-5.6"]);
@@ -731,7 +752,8 @@ describe("the model picker in Simple mode", () => {
     };
     fixture.instances = [claude(), plan];
     const opened = open(bot());
-    const html = region(menu(opened.html), 'data-simple-provider="chatgpt"', "data-simple-effort-band");
+    pane(opened)!.props.onSelectTool!(plan);
+    const html = region(menu(render(bot()).html), 'data-simple-provider="chatgpt"', "data-simple-effort-band");
     expect(html).toContain("No models to show here yet.");
     expect(html).toContain(">Check again</span>");
     pane(opened)!.props.onCheckAgain(plan);
@@ -750,7 +772,9 @@ describe("the model picker in Simple mode", () => {
     fixture.instances = [claude(), plan, work];
     const forBot = bot();
     const other = (html: string) => region(html, 'data-simple-provider="chatgpt-work"', "data-simple-effort-band");
-    expect(other(menu(open(forBot).html))).not.toMatch(/data-simple-refresh="true"[^>]* disabled=""/);
+    pane(open(forBot))!.props.onSelectTool!(work);
+    expect(other(menu(render(forBot).html))).not.toMatch(/data-simple-refresh="true"[^>]* disabled=""/);
+    pane(render(forBot))!.props.onSelectTool!(plan);
     pane(render(forBot))!.props.onCheckAgain(plan);
     await vi.waitFor(() => expect(fixture.refreshModels).toHaveBeenCalledWith("chatgpt"));
     const reading = menu(render(forBot).html);
@@ -758,9 +782,12 @@ describe("the model picker in Simple mode", () => {
     expect(html).toContain("Loading OpenAI models…");
     expect(html).toContain('role="status"');
     expect(html).not.toContain("Check again");
-    expect(other(reading)).toMatch(/data-simple-refresh="true"[^>]* disabled=""/);
-    expect(other(reading)).toContain("animate-spin");
+    pane(render(forBot))!.props.onSelectTool!(work);
+    const otherReading = menu(render(forBot).html);
+    expect(other(otherReading)).toMatch(/data-simple-refresh="true"[^>]* disabled=""/);
+    expect(other(otherReading)).toContain("animate-spin");
     arrive();
+    pane(render(forBot))!.props.onSelectTool!(plan);
     await vi.waitFor(() => expect(region(menu(render(forBot).html), 'data-simple-provider="chatgpt"', 'data-simple-provider="chatgpt-work"')).toContain("Check again"));
     expect(other(menu(render(forBot).html))).not.toMatch(/data-simple-refresh="true"[^>]* disabled=""/);
   });
@@ -804,7 +831,8 @@ describe("the model picker in Simple mode", () => {
     fixture.instances = [claude(), blocked];
     const opened = open(bot());
     expect(group(opened, "openai")!.body).toEqual({ kind: "policy", organization: "Acme" });
-    const html = region(menu(opened.html), 'data-simple-provider="openai"', "data-simple-effort-band");
+    pane(opened)!.props.onSelectTool!(blocked);
+    const html = region(menu(render(bot()).html), 'data-simple-provider="openai"', "data-simple-effort-band");
     expect(html).toContain("Managed by Acme");
     expect(html).toContain("Bots cannot use this model provider while this computer is connected to Acme.");
     expect(html).not.toContain("data-simple-set-up");
@@ -1025,18 +1053,19 @@ describe("every capability of the picker stays reachable", () => {
     const simple = list(opened);
     const body = (id: string) => group(opened, id)?.body.kind;
     const props = pane(opened)!.props;
+    const toolHtml = (id: string) => { props.onSelectTool!(instance(id)); return menu(render(forBot).html); };
     const before = {
       "chip names the model, says it opens a dialog, and carries model, effort and follow in its tooltip":
         chip.props["aria-haspopup"] === "dialog" && String(chip.props.title).includes("High thinking") && String(chip.props.title).includes("This thread's own model"),
       "current model with its check": html.includes("data-current-model") && simple.current?.label === "Sonnet 5.5",
       "use the bot's model": simple.follow && html.includes("Use Scout&#x27;s model"),
       "the follow row carries the bot's model, once": region(html, "data-follow-bot-model", 'role="separator"').includes(">Opus 5.5</span>") && !labels(opened, "claude").includes("Opus 5.5"),
-      "every ready provider's models at once": labels(opened, "claude").length > 0 && labels(opened, "pi").length > 0,
+      "every ready tool remains selectable": html.includes('data-simple-tool="claude"') && html.includes('data-simple-tool="pi"'),
       "local models beside a provider's own": html.includes(">Local models</div>") && labels(opened, "claude").includes("qwen3 (Ollama)"),
-      "show every model of a provider": html.includes("data-simple-show-all"),
+      "show every model of a provider": toolHtml("pi").includes("data-simple-show-all"),
       "a signed-out account signs in": body("claude-work") === "signIn",
-      "a managed provider says who manages it": body("openai") === "policy" && html.includes("Managed by Acme"),
-      "a provider with nothing listed checks again": body("chatgpt") === "empty" && html.includes("data-simple-refresh"),
+      "a managed provider says who manages it": body("openai") === "policy" && toolHtml("openai").includes("Managed by Acme"),
+      "a provider with nothing listed checks again": body("chatgpt") === "empty" && toolHtml("chatgpt").includes("data-simple-refresh"),
       "thinking levels in the provider's own names, and back to Default": html.includes(">X-High</button>") && html.includes(">Auto</button>"),
       "AI accounts in Settings": html.includes("data-simple-manage"),
     };
@@ -1072,7 +1101,7 @@ describe("every capability of the picker stays reachable", () => {
     try {
       const html = menu(open(forBot).html);
       expect(html).toContain("Sonnet 5.5");
-      for (const hostOnly of ["data-simple-manage", "Model providers and accounts", "data-model-add-api-keys"]) {
+      for (const hostOnly of ["data-simple-manage", ...(advanced ? ["Model providers and accounts"] : []), "data-model-add-api-keys"]) {
         expect(html, hostOnly).not.toContain(hostOnly);
       }
       // Nothing follows the thinking levels, so no divider hangs under them.
