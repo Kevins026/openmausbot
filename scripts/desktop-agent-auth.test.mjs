@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doubaoAuthentication, workbuddyAuth } from "./desktop-agent-auth.mjs";
+import { doubaoAuthentication, doubaoAuth, workbuddyAuth } from "./desktop-agent-auth.mjs";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +18,38 @@ describe("Doubao account status", () => {
     expect(doubaoAuthentication("not authenticated", 0)).toBe(false);
     expect(doubaoAuthentication("authenticated=false", 0)).toBe(false);
     expect(doubaoAuthentication("authenticated=true", 0)).toBe(true);
+  });
+});
+
+describe("Doubao account switching", () => {
+  async function fixture(logoutFails, login) {
+    const home = mkdtempSync(join(tmpdir(), "omb-doubao-switch-test-"));
+    const entry = join(home, "fake-cli.cjs"), actions = join(home, "actions.jsonl"), results = [];
+    const exitCode = process.exitCode;
+    writeFileSync(entry, `const fs=require('fs');const args=process.argv.slice(2);fs.appendFileSync(${JSON.stringify(actions)},JSON.stringify(args)+'\\n');
+      if(args[0]==='logout'){console.log(${JSON.stringify(logoutFails ? "sign out failed" : "已退出登录")});process.exit(${logoutFails ? 1 : 0});}
+      if(args[0]==='login'){console.log(${JSON.stringify(join(home, "qr.png"))});console.log('登录成功');}
+      else console.log('已登录');`);
+    try {
+      await doubaoAuth(process.execPath, entry, login, value => results.push(value));
+      return { results, commands: readFileSync(actions, "utf8").trim().split("\n").map(line => JSON.parse(line)), code: process.exitCode };
+    } finally { process.exitCode = exitCode; rmSync(home, { recursive: true, force: true }); }
+  }
+  it("signs out before generating a fresh QR login, even when an account is already saved", async () => {
+    const result = await fixture(false, true);
+    expect(result.commands).toEqual([["logout"], ["login", "--qr=png"]]);
+    expect(result.results.map(value => value.event)).toEqual(["qr", "status"]);
+    expect(result.results.at(-1)).toEqual({ event: "status", authenticated: true });
+  });
+  it("does not start login if the current account could not be signed out", async () => {
+    const result = await fixture(true, true);
+    expect(result.commands).toEqual([["logout"]]);
+    expect(result.results).toEqual([{ event: "error", code: "sign_out_failed" }]);
+  });
+  it("checks an account without changing its sign-in", async () => {
+    const result = await fixture(false, false);
+    expect(result.commands).toEqual([["auth", "status"]]);
+    expect(result.results).toEqual([{ event: "status", authenticated: true }]);
   });
 });
 

@@ -46,11 +46,14 @@ describe("desktop account settings", () => {
     button("Cancel").click(); await settle();
     expect(host.querySelector("img")).toBeNull(); expect(button("Sign in")).toBeTruthy();
   });
-  it("keeps signed-in accounts quiet and hides local configuration on a remote client", async () => {
+  it("offers Doubao account switching without automatically logging the account out", async () => {
     agent.configured = true; agent.authenticated = true;
     await render(); button("Configure").click(); await settle();
     expect(host.textContent).toContain("Signed in"); expect(button("Sign in")).toBeUndefined();
+    expect(button("Sign in again")).toBeTruthy();
     expect(fixture.api.mock.calls.filter(([path]) => path !== "/api/desktop-agents")).toHaveLength(0);
+    button("Sign in again").click(); await settle();
+    expect(fixture.api).toHaveBeenCalledWith("/api/desktop-agents/doubao/login", { method: "POST", body: "{}" });
   });
   it("lets a WorkBuddy account authorize again even when its stored profile is present", async () => {
     agent.id = "workbuddy"; agent.name = "WorkBuddy"; agent.configured = true; agent.authenticated = true;

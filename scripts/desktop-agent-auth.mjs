@@ -93,25 +93,42 @@ export async function workbuddyAuth(command, entry, env, login, emitResult = emi
   } finally { redirect?.close(); stop(); }
 }
 
-export async function doubaoAuth(command, entry, login) {
-  let output = "";
+export async function doubaoAuth(command, entry, login, emitResult = emit) {
   let announced = false;
-  const child = runCaptured(command, [entry, ...(login ? ["login", "--qr=png"] : ["auth", "status"])], process.env, line => {
-    if (output.length < 32000) output += `${line}\n`;
-    if (login && !announced) {
-      const found = line.match(/([A-Za-z]:[\\/][^\r\n]*?\.png|\/(?:tmp|var|Users|home)[^\r\n]*?\.png)/);
-      if (found) { emit({ event: "qr", path: found[1].trim() }); announced = true; }
-    }
-  });
-  const stop = () => { child.stdin.end(); child.kill(); };
-  process.on("SIGTERM", stop);
-  process.on("SIGINT", stop);
-  const timer = setTimeout(stop, login ? 10 * 60_000 : 25_000);
+  let child, cancelled = false;
+  const stop = () => { child?.stdin.end(); child?.kill(); };
+  const cancel = () => { cancelled = true; stop(); };
+  process.on("SIGTERM", cancel);
+  process.on("SIGINT", cancel);
+  const run = async (args, qr = false) => {
+    let output = "";
+    child = runCaptured(command, [entry, ...args], process.env, line => {
+      if (output.length < 32000) output += `${line}\n`;
+      if (qr && !announced) {
+        const found = line.match(/([A-Za-z]:[\\/][^\r\n]*?\.png|\/(?:tmp|var|Users|home)[^\r\n]*?\.png)/);
+        if (found) { emitResult({ event: "qr", path: found[1].trim() }); announced = true; }
+      }
+    });
+    const timer = setTimeout(cancel, qr ? 10 * 60_000 : 25_000);
+    try {
+      const code = await new Promise(resolve => { child.on("error", () => resolve(-1)); child.on("close", resolve); });
+      return { code, output };
+    } finally { clearTimeout(timer); }
+  };
   try {
-    const code = await new Promise(resolve => { child.on("error", () => resolve(-1)); child.on("close", resolve); });
+    if (login) {
+      const previous = await run(["logout"]);
+      if (cancelled) return;
+      if (previous.code !== 0 && doubaoAuthentication(previous.output, previous.code) !== false) {
+        emitResult({ event: "error", code: "sign_out_failed" }); process.exitCode = 1; return;
+      }
+    }
+    if (cancelled) return;
+    const { code, output } = await run(login ? ["login", "--qr=png"] : ["auth", "status"], login);
+    if (cancelled) return;
     // Doubao CLI 2.38.4 reports login_required on stdout with a successful exit code.
     const authenticated = doubaoAuthentication(output, code);
-    if (authenticated !== null) emit({ event: "status", authenticated });
-    else { emit({ event: "error", code: "auth_check_failed" }); process.exitCode = 1; }
-  } finally { clearTimeout(timer); stop(); }
+    if (authenticated !== null) emitResult({ event: "status", authenticated });
+    else { emitResult({ event: "error", code: "auth_check_failed" }); process.exitCode = 1; }
+  } finally { stop(); process.off("SIGTERM", cancel); process.off("SIGINT", cancel); }
 }
