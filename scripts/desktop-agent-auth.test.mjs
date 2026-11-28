@@ -29,14 +29,18 @@ describe("WorkBuddy authorization", () => {
       const server=http.createServer((req,res)=>{res.setHeader('content-type','application/json');
         if(req.url.endsWith('/logout')){authenticated=false;actions.push('logout');}
         if(req.url.endsWith('/login')){actions.push('login');setTimeout(()=>{authenticated=true},20);}
-        fs.writeFileSync(${JSON.stringify(actions)},JSON.stringify(actions));res.end(JSON.stringify({data:{authenticated}}));
+        fs.writeFileSync(${JSON.stringify(actions)},JSON.stringify(actions));res.end(JSON.stringify({data:{authenticated,...(req.url.endsWith('/login')?{authUrl:'https://www.workbuddy.cn/auth/fixture'}:{})}}));
       });server.listen(0,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port+'/?password=fixture-password'));`);
-    const results = [];
+    const results = [], redirects = [];
     try {
-      await workbuddyAuth(process.execPath, entry, process.env, true, result => results.push(result));
+      await workbuddyAuth(process.execPath, entry, process.env, true, result => {
+        results.push(result);
+        if (result.event === "login") redirects.push(fetch(result.url, { redirect: "manual" }).then(response => ({ status: response.status, location: response.headers.get("location") })));
+      });
       expect(JSON.parse(readFileSync(actions, "utf8"))).toEqual(["logout", "login"]);
       expect(results.map(result => result.event)).toEqual(["login", "status"]);
       expect(results.at(-1)).toEqual({ event: "status", authenticated: true });
+      expect(await Promise.all(redirects)).toEqual([{ status: 302, location: "https://www.workbuddy.cn/auth/fixture" }]);
     } finally { rmSync(home, { recursive: true, force: true }); }
   });
 });

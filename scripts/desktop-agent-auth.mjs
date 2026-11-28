@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 
 export function runCaptured(command, args, env, onLine) {
   const child = spawn(command, args, { env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
@@ -25,6 +27,7 @@ export async function workbuddyAuth(command, entry, env, login, emitResult = emi
   let announced = false;
   let loginStarted = false;
   let startingAuthorization = false;
+  let redirect;
   const deadline = Date.now() + (login ? 10 * 60_000 : 35_000);
   const stop = () => { child?.stdin.end(); child?.kill(); };
   process.on("SIGTERM", stop);
@@ -49,6 +52,7 @@ export async function workbuddyAuth(command, entry, env, login, emitResult = emi
             const body = await response.json();
             const status = body.data ?? body;
             if (typeof status.authenticated === "boolean") {
+              if (loginStarted && status.loginError) { emitResult({ event: "error", code: "authorization_failed" }); process.exitCode = 1; return; }
               if (!login || (loginStarted && status.authenticated)) { emitResult({ event: "status", authenticated: status.authenticated }); return; }
               if (!loginStarted) {
                 startingAuthorization = true;
@@ -57,9 +61,22 @@ export async function workbuddyAuth(command, entry, env, login, emitResult = emi
                   const logout = await fetch(new URL("/api/v1/auth/account/logout", web), { method: "POST", headers, body: "{}", signal: AbortSignal.timeout(10000) });
                   if (!logout.ok) throw new Error("Could not restart account authorization.");
                 }
-                if (!announced) { emitResult({ event: "login", url: web.href }); announced = true; }
-                const authorization = await fetch(new URL("/api/v1/auth/account/login", web), { method: "POST", headers, body: "{}", signal: AbortSignal.timeout(45000) });
+                const authorization = await fetch(new URL("/api/v1/auth/account/login", web), { method: "POST", headers, body: JSON.stringify({ method: "internal" }), signal: AbortSignal.timeout(45000) });
                 if (!authorization.ok) throw new Error("Could not start account authorization.");
+                const payload = await authorization.json(), details = payload.data ?? payload;
+                if (details.loginError) throw new Error("Account authorization failed.");
+                if (details.authUrl && !announced) {
+                  const target = new URL(details.authUrl);
+                  if (target.protocol !== "https:" || !(target.hostname === "workbuddy.cn" || target.hostname.endsWith(".workbuddy.cn")) || target.username || target.password) throw new Error("Unexpected authorization address.");
+                  const path = `/${randomUUID()}`;
+                  redirect = createServer((request, response) => {
+                    response.setHeader("Cache-Control", "no-store");
+                    if (request.method !== "GET" || request.url !== path) { response.writeHead(404); response.end(); return; }
+                    response.writeHead(302, { Location: target.href }); response.end();
+                  });
+                  await new Promise((resolveReady, reject) => { redirect.once("error", reject); redirect.listen(0, "127.0.0.1", resolveReady); });
+                  emitResult({ event: "login", url: `http://127.0.0.1:${redirect.address().port}${path}` }); announced = true;
+                }
                 loginStarted = true;
                 startingAuthorization = false;
               }
@@ -73,7 +90,7 @@ export async function workbuddyAuth(command, entry, env, login, emitResult = emi
     }
     emitResult({ event: "error", code: "auth_check_failed" });
     process.exitCode = 1;
-  } finally { stop(); }
+  } finally { redirect?.close(); stop(); }
 }
 
 export async function doubaoAuth(command, entry, login) {

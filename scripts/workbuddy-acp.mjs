@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { workbuddyAuth } from "./desktop-agent-auth.mjs";
+import { workbuddyAcpBridge } from "./workbuddy-acp-bridge.mjs";
 
 const root = resolve(process.argv[2] ?? process.env.OMB_WORKBUDDY_DIR ?? "");
 const entry = join(root, "resources", "app.asar.unpacked", "cli", "bin", "codebuddy");
@@ -34,18 +35,14 @@ const child = spawn(process.execPath, [entry, ...(info ? [info] : ["--serve", ..
   },
   stdio: ["pipe", "pipe", "pipe"],
 });
-process.stdin.pipe(child.stdin);
 child.stdin.on("error", () => {});
 child.stderr.pipe(process.stderr);
-if (login || info) child.stdout.pipe(process.stdout);
+let bridge;
+if (login || info) { process.stdin.pipe(child.stdin); child.stdout.pipe(process.stdout); }
 else {
-  // The lite CLI prints a local web login URL before ACP. Keep it off the protocol stream and logs.
-  createInterface({ input: child.stdout }).on("line", (line) => {
-    try {
-      const message = JSON.parse(line);
-      if (message?.jsonrpc === "2.0") process.stdout.write(`${line}\n`);
-    } catch {}
-  });
+  bridge = workbuddyAcpBridge({ writeChild: line => child.stdin.write(line), writeClient: line => process.stdout.write(line) });
+  createInterface({ input: process.stdin }).on("line", line => bridge.fromClient(line));
+  createInterface({ input: child.stdout }).on("line", line => bridge.fromAgent(line));
 }
 function stop() {
   child.stdin.end();
@@ -56,6 +53,7 @@ process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 child.on("error", (error) => { console.error(error.message); process.exitCode = 1; });
 child.on("close", (code) => {
+  bridge?.close();
   process.stdin.unpipe(child.stdin);
   process.stdin.destroy();
   process.exitCode = code ?? 1;
