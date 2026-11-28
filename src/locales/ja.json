@@ -8291,5 +8291,6 @@
   "server.github.card.description": "GitHub に接続すると、{bot} が作業をあなたのリポジトリにプッシュできます。",
   "server.github.card.connectInApps": "コンピューターのアプリのこのカード、またはアプリ画面から GitHub に接続してください。",
   "githubSignIn.title": "GitHub サインイン",
-  "githubSignIn.tokenPlaceholder": "github_pat_…"
+  "githubSignIn.tokenPlaceholder": "github_pat_…",
+  "settings.language.scopeHint": "変更はすぐに反映され、この端末に保存されます。チャットの内容やモデル名の言語は変わりません。"
 }

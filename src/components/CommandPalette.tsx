@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n";
-import { memo, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { MessageSquare, Search, SunMoon, Users } from "lucide-react";
 import { BotAvatar } from "./Avatar";
 import { api, openBot } from "@/state/store";

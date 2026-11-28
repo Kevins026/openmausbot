@@ -10,7 +10,7 @@ import {
 beforeEach(() => setLocale("en"));
 
 const ids = (ctx: SettingsContext) => visiblePages(ctx).map((page) => page.id);
-const PLACE_PAGES = ["overview", "devices", "ai", "bots", "desktops", "vault", "usage", "transfer", "data"];
+const PLACE_PAGES = ["overview", "devices", "ai", "projects", "bots", "desktops", "vault", "usage", "transfer", "data"];
 const find = (query: string, ctx: SettingsContext = fullContext()) => searchSettings(query, ctx, (entry) => t(entry.labelKey), (page) => t(page.labelKey));
 const first = (query: string, ctx?: SettingsContext) => find(query, ctx)[0]?.entry;
 
@@ -24,19 +24,27 @@ const PEOPLE = {
 };
 
 describe("the pages", () => {
+  it.each([false, true])("offers language directly and finds it in Chinese and English (advanced: %s)", advanced => {
+    const ctx = fullContext({ advanced });
+    expect(ids(ctx)).toContain("language");
+    for (const query of ["language", "语言", "语种", "中文", "English"]) {
+      expect(find(query, ctx)[0]).toMatchObject({ entry: { page: "language" } });
+      expect(find(query, ctx)[0]?.advanced).toBeUndefined();
+    }
+  });
   it("lists the place's pages, then Your account, then This app, in one fixed order", () => {
-    expect(ids(fullContext())).toEqual([...PLACE_PAGES, "features", "account", "plan", "app", "general", "appearance"]);
+    expect(ids(fullContext())).toEqual([...PLACE_PAGES, "features", "account", "plan", "app", "language", "general", "appearance"]);
   });
 
   it.each(Object.entries(PEOPLE))("keeps the same place pages, in the same order, for %s", (who, ctx) => {
     // A team's member is offered none of the installation's admin pages (AI, Desktops, Spending, Import & export, Data).
-    const expected = who === "a team member" ? PLACE_PAGES.filter((id) => !["ai", "desktops", "usage", "transfer", "data"].includes(id)) : PLACE_PAGES;
+    const expected = who === "a team member" ? PLACE_PAGES.filter((id) => !["ai", "projects", "desktops", "usage", "transfer", "data"].includes(id)) : PLACE_PAGES;
     expect(ids(ctx).filter((id) => PLACE_PAGES.includes(id))).toEqual(expected);
   });
 
   it.each(["local only", "This computer, with My Cloud", "My Cloud's page in the desktop window", "My Cloud in a browser (owner)"] as const)(
-    "shows Simple's eleven entries for %s", (who) => {
-      expect(ids({ ...PEOPLE[who], advanced: false })).toEqual(["overview", "devices", "ai", "vault", "usage", "transfer", "features", "account", "plan", "app", "appearance"]);
+    "shows Simple's entries for %s", (who) => {
+      expect(ids({ ...PEOPLE[who], advanced: false })).toEqual(["overview", "devices", "ai", "projects", "vault", "usage", "transfer", "features", "account", "plan", "app", "language", "appearance"]);
     });
 
   it("is shorter in Simple: the four Advanced pages come back in Advanced, in place", () => {
@@ -73,7 +81,7 @@ describe("the pages", () => {
     }
     expect(find("spending", simple)[0]).toMatchObject({ entry: { page: "usage" } });
     expect(find("spending", simple)[0]?.advanced).toBeUndefined();
-    expect(find("language", simple)[0]?.entry.page).toBe("app");
+    expect(find("language", simple)[0]?.entry.page).toBe("language");
     expect(find("backups", simple)[0]).toMatchObject({ entry: { page: "transfer" }, advanced: undefined });
   });
 
@@ -109,14 +117,14 @@ describe("the pages", () => {
   });
 
   it("offers a team's member none of the installation's admin pages, and a team's admin all of them", () => {
-    for (const page of ["ai", "desktops", "usage", "transfer", "data"] as const) {
+    for (const page of ["ai", "projects", "desktops", "usage", "transfer", "data"] as const) {
       expect(ids(PEOPLE["a team member"])).not.toContain(page);
       expect(ids(PEOPLE["a team admin"])).toContain(page);
     }
   });
 
   it("drops the place's pages and Plan & billing for a paired client, which keeps This app", () => {
-    expect(ids(fullContext({ client: true }))).toEqual(["overview", "account", "app", "general", "appearance"]);
+    expect(ids(fullContext({ client: true }))).toEqual(["overview", "account", "app", "language", "general", "appearance"]);
   });
 });
 

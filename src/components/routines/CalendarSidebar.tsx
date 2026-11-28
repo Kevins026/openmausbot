@@ -1,4 +1,5 @@
-import { memo, useMemo, useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { GripVertical, Search, UsersRound } from "lucide-react";
 import { BotAvatar } from "@/components/Avatar";
 import type { BotApartFromTurns } from "@/state/apart-from-turns";

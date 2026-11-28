@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useActiveLocale } from "@/lib/use-active-locale";
 import { glassPopupFrameStyle, glassPopupTopInset, GLASS_POPUP_GUTTER } from "@/lib/glass-popup";
 import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -50,6 +51,7 @@ export function revealAnchor(scroller: HTMLElement | null, anchor: string | null
 }
 
 export function SettingsWindow() {
+  const locale = useActiveLocale();
   const isTop = useIsTopLayer();
   const section = useStoreSelector((state) => state.appSettingsSection), config = useStoreSelector((state) => state.config);
   const unreachable = useStoreSelector((state) => Boolean(state.error)), dispatch = useStoreDispatch();
@@ -79,7 +81,7 @@ export function SettingsWindow() {
   useEffect(markOpened, []);
 
   const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }, place, ctx.desktop),
-    (candidate) => pageLabel(candidate, place, ctx.desktop)), [query, ctx, place]);
+    (candidate) => pageLabel(candidate, place, ctx.desktop)), [query, ctx, place, locale]);
 
   const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };

@@ -470,8 +470,8 @@ export type AppSettingsSection = SettingsPageId
   | "desktopWorkspaces" | "organization" | "cloudAccount" | "experimental" | "connections" | "decisionModel" | "imageGeneration"
   | "engines" | "companion" | "remote" | "computer" | "logins" | "botAccess" | "activity" | "backups" | "workspaces"
   | "skills" | "import" | "updates" | "phone";
-export type SettingsPageId = "overview" | "devices" | "ai" | "bots" | "desktops" | "vault" | "usage" | "transfer" | "storage" | "data" | "people"
-  | "installations" | "account" | "plan" | "app" | "general" | "appearance" | "features";
+export type SettingsPageId = "overview" | "devices" | "ai" | "projects" | "bots" | "desktops" | "vault" | "usage" | "transfer" | "storage" | "data" | "people"
+  | "installations" | "account" | "plan" | "app" | "language" | "general" | "appearance" | "features";
 
 export type BotSettingsSection =
   | "overview"

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { api, type ConfigStatus } from "@/state/store";
 import { builtInBrowserEnabled, showToolCallsEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
-import { localeChoices } from "@/locales";
-import { activeLocale, activePackComplete, t } from "@/lib/i18n";
+import { localeChoices, localePacks } from "@/locales";
+import { activeLocale, activePackComplete, knownLocales, resolveLocale, t } from "@/lib/i18n";
 import { withTourReset } from "@/lib/guided-tour";
 import { completionPatch } from "@/lib/onboarding";
 import { updaterMessage, useUpdaterState } from "@/lib/updater";
@@ -207,14 +207,15 @@ export function ReplayTourRow() {
 export function LanguageRow({ simple = false }: { simple?: boolean }) {
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields);
   const current = effectiveLanguage(useLanguageChoice(), state.config?.language);
+  const selected = current ? localePacks[resolveLocale(current, knownLocales())] ?? "en" : "";
 
   return (
     <SettingRow
       title={t("settings.language.title")}
-      subtitle={activePackComplete() ? t("settings.language.subtitleComplete") : simple ? activeLocale() === "en" ? undefined : t("settings.simple.language.partial") : t("settings.language.subtitle")}
+      subtitle={activeLocale() === "en" || activePackComplete() ? t("settings.language.subtitleComplete") : simple ? t("settings.simple.language.partial") : t("settings.language.subtitle")}
     >
       <Select size="sm" variant={simple ? "ghost" : "field"} className={simple ? undefined : "w-full max-w-[240px]"}
-        value={current}
+        value={selected}
         aria-label={t("settings.language.aria")}
         onChange={(event) => setLanguageChoice(event.target.value)}
       >

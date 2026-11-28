@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { formattedReplyWidth, isFormattedReply, splitReplyBlocks } from "@/lib/formatted-reply";
 import { intlLocale, t } from "@/lib/i18n";
 import { useReactor } from "@/lib/cloud-guest";

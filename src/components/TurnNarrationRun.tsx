@@ -1,5 +1,6 @@
 // Providers such as Grok narrate before tools.
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { Check, ChevronRight } from "lucide-react";
 import { t } from "@/lib/i18n";
 import type { Message } from "@/state/store";

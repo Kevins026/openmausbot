@@ -6,6 +6,8 @@ import { DevicesPage } from "./DevicesPage";
 import { FeaturesPage } from "./FeaturesPage";
 import { AiPage, BotsPage, DesktopsPage, OverviewPage } from "./PlacePages";
 import { StoragePage } from "./StoragePage";
+import { LanguagePage } from "./LanguagePage";
+import { ProjectsPage } from "./ProjectsPage";
 
 const PAGES: Record<SettingsPageId, () => React.ReactNode> = {
   overview: OverviewPage,
@@ -23,6 +25,8 @@ const PAGES: Record<SettingsPageId, () => React.ReactNode> = {
   account: AccountPage,
   plan: PlanPage,
   app: AppPage,
+  language: LanguagePage,
+  projects: ProjectsPage,
   general: GeneralPage,
   appearance: AppearancePage,
   features: FeaturesPage,

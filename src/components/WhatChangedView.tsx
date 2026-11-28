@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 
 import { requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";

@@ -1,4 +1,5 @@
-import { memo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { ChevronDown, Monitor, Send, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";

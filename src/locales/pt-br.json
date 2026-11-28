@@ -12330,5 +12330,6 @@
   "server.github.card.description": "Conecte o GitHub para que {bot} possa enviar o trabalho para os seus repositórios.",
   "server.github.card.connectInApps": "Conecte o GitHub por este cartão no app do seu computador, ou em Apps.",
   "githubSignIn.title": "Login no GitHub",
-  "githubSignIn.tokenPlaceholder": "github_pat_…"
+  "githubSignIn.tokenPlaceholder": "github_pat_…",
+  "settings.language.scopeHint": "As alterações são aplicadas imediatamente e salvas neste dispositivo. As mensagens e os nomes dos modelos mantêm o idioma original."
 }

@@ -8,7 +8,7 @@ import { AboutDialog } from "../../AboutDialog";
 import { AnalyticsRow } from "../../AnalyticsRow";
 import { ChatWidthRow, FontRow, SidebarToolsLayoutRow } from "../../AppearanceSelectRows";
 import {
-  ColorUserBubblesRow, FollowUpRow, LanguageRow, PinnedCirclesRow, ReplayTourRow, SendKeyRow, ShowThreadsRow,
+  ColorUserBubblesRow, FollowUpRow, PinnedCirclesRow, ReplayTourRow, SendKeyRow, ShowThreadsRow,
   ToolCallsRow, UniversalPinsRow, UpdatesRow,
 } from "../../AppSettingsRows";
 import { ChromeRailRow } from "../../ChromeRailToggle";
@@ -56,11 +56,9 @@ export function AppPage() {
         </SettingsRows>
       </SettingsGroup>
     )}
-    {/* Simple keeps language and notifications here, since General is an Advanced page. */}
     {!ctx.advanced && (
-      <SettingsGroup label={t("settings.app.languageNotifications")} block="typing">
+      <SettingsGroup label={t("notifications.title")} block="typing">
         <SettingsRows selectWidth={208}>
-          <LanguageRow simple />
           <NotificationRows simple />
         </SettingsRows>
       </SettingsGroup>
@@ -126,7 +124,6 @@ export function GeneralPage() {
   return <>
     <AdvancedPagePart anchor="typing"><SettingsGroup label={t("settings.simple.group.typing")} block="typing">
       <SettingsRows selectWidth={208}>
-        <LanguageRow simple />
         <SendKeyRow simple />
         <FollowUpRow simple />
         {window.ogb?.talkShortcut ? <TalkShortcutRow /> : elsewhere(window.ogb?.talkShortcut, ctx) && ctx.cloud ? <InertRow title={t("settings.search.talk")} control={<span className="text-[13px] leading-5 text-ink-secondary">{t("settings.general.talkOff")}</span>} /> : null}

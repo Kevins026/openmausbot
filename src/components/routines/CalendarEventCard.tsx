@@ -1,4 +1,5 @@
-import { memo, useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { Video } from "lucide-react";
 
 import { BotAvatar } from "@/components/Avatar";

@@ -1,4 +1,5 @@
-import { createContext, memo, use, useContext, type Dispatch } from "react";
+import { createContext, use, useContext, type Dispatch } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { LiveToolsContext } from "@/hooks/use-live-tool-ids";
 import { t } from "@/lib/i18n";
 import type { MentionPeer } from "@/lib/mentions";

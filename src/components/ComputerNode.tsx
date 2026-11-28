@@ -1,4 +1,5 @@
-import { memo } from "react";
+import {  } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { Loader2, Moon, MonitorOff, TriangleAlert } from "lucide-react";
 import type { Bot } from "@/state/store";
 import { cn } from "@/lib/cn";

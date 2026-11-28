@@ -1,4 +1,5 @@
-import { memo, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";

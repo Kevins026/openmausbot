@@ -9,6 +9,26 @@ import { memoInLocale } from "./locale-memo";
 afterEach(() => { setLocale("en"); });
 
 describe("memoInLocale", () => {
+  it("refreshes unchanged memoized UI on language change without remounting its draft", () => {
+    let setDraft!: (draft: string) => void;
+    let renders = 0;
+    const Label = memoInLocale(function Label({ id }: { id: string }) {
+      const [draft, save] = useState("");
+      setDraft = save;
+      renders += 1;
+      return createElement("span", null, `${t("trace.view")} ${id} ${draft}`);
+    }, () => true);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    flushSync(() => root.render(createElement(Label, { id: "a" })));
+    flushSync(() => setDraft("unsent draft"));
+    const before = renders;
+    flushSync(() => setLocale("de"));
+    expect(renders).toBe(before + 1);
+    expect(host.textContent).toBe(`${t("trace.view")} a unsent draft`);
+    expect(host.textContent).not.toContain("View trace");
+    flushSync(() => root.unmount());
+  });
   it("holds for the same props and draws again for new props or a new language", () => {
     let drawn = 0;
     const Label = memoInLocale(function Label({ id }: { id: string }) {

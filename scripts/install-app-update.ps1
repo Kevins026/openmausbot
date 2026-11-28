@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$UiBuildDir,
     [Parameter(Mandatory=$true)][string]$ServerBuildDir,
+    [string]$AppAsarBuildPath,
     [string]$ExpectedVersion = '0.1.186'
 )
 $ErrorActionPreference = 'Stop'
@@ -19,7 +20,14 @@ $taskVersion = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentV
     Where-Object DisplayName -eq "OpenMausBot $ExpectedVersion"
 if (-not $taskVersion) { throw "Installed version does not match $ExpectedVersion." }
 $taskConfig = Join-Path $env:USERPROFILE '.openmausbot\config.json'
-$taskUnchanged = @((Join-Path $taskInstall 'OpenMausBot.exe'), (Join-Path $taskResources 'app.asar'), $taskConfig)
+$taskUnchanged = @((Join-Path $taskInstall 'OpenMausBot.exe'), $taskConfig)
+$taskAsarReport = $null
+if ($AppAsarBuildPath) {
+    $taskAsarBuild = (Resolve-Path -LiteralPath $AppAsarBuildPath).Path
+    $taskAsarReport = Get-Content -LiteralPath "$taskAsarBuild.manifest.json" -Raw | ConvertFrom-Json
+    if ($taskAsarReport.version -ne $ExpectedVersion -or $taskAsarReport.sourceSha256 -ne (Get-FileHash -LiteralPath (Join-Path $taskResources 'app.asar') -Algorithm SHA256).Hash -or $taskAsarReport.resultSha256 -ne (Get-FileHash -LiteralPath $taskAsarBuild -Algorithm SHA256).Hash) { throw 'Application language package does not match this installation.' }
+    foreach ($taskChanged in $taskAsarReport.changed) { if ($taskChanged -notin @('src/locales/en.json','src/locales/zh.json','electron/preload.cjs')) { throw 'Unexpected application package change.' } }
+} else { $taskUnchanged += (Join-Path $taskResources 'app.asar') }
 $taskHashes = @{}
 foreach ($taskFile in $taskUnchanged) { $taskHashes[$taskFile] = (Get-FileHash -LiteralPath $taskFile -Algorithm SHA256).Hash }
 Copy-Item -LiteralPath $taskConfig -Destination "$taskConfig.bak.accounts-update.$taskStamp"
@@ -40,6 +48,12 @@ foreach ($taskSpec in @(@('ui', $taskUiBuild), @('server', $taskServerBuild))) {
         if ((Get-FileHash -LiteralPath $taskFile.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $taskStage $taskRelative) -Algorithm SHA256).Hash) { throw "Staged verification failed: $taskRelative" }
     }
     $taskJobs += [PSCustomObject]@{ Target=$taskTarget; Stage=$taskStage; Backup=$taskBackup; Swapped=$false }
+}
+if ($taskAsarReport) {
+    $taskAsarStage = Join-Path $taskResources "app.asar.update.$taskStamp"
+    Copy-Item -LiteralPath $taskAsarBuild -Destination $taskAsarStage
+    if ((Get-FileHash -LiteralPath $taskAsarStage -Algorithm SHA256).Hash -ne $taskAsarReport.resultSha256) { throw 'Application package staging failed.' }
+    $taskJobs += [PSCustomObject]@{ Target=(Join-Path $taskResources 'app.asar'); Stage=$taskAsarStage; Backup=(Join-Path $taskResources "app.asar.backup.$taskStamp"); Swapped=$false }
 }
 if (Get-Process -Name OpenMausBot -ErrorAction SilentlyContinue) { throw 'OpenMausBot started during staging. Close it and retry.' }
 try {

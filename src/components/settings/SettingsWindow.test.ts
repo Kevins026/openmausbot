@@ -55,7 +55,7 @@ describe("the Settings window", () => {
   it("opens with the place, Your account and This app, each headed by an identity row", () => {
     fixture.advanced = true;
     const html = render();
-    expect(navPages(html)).toEqual(["overview", "devices", "ai", "bots", "desktops", "vault", "usage", "transfer", "data", "features", "account", "app", "general", "appearance"]);
+    expect(navPages(html)).toEqual(["overview", "devices", "ai", "projects", "bots", "desktops", "vault", "usage", "transfer", "data", "features", "account", "app", "language", "general", "appearance"]);
     expect(html).toContain("This computer");
     expect(html).toContain("Your account");
     expect(html).toContain("This app");
@@ -77,7 +77,7 @@ describe("the Settings window", () => {
     expect(render("appearance")).toContain("MausBot on this device");
   });
 
-  const SIMPLE_NAV = ["overview", "devices", "ai", "vault", "usage", "transfer", "features", "account", "plan", "app", "appearance"];
+  const SIMPLE_NAV = ["overview", "devices", "ai", "projects", "vault", "usage", "transfer", "features", "account", "plan", "app", "language", "appearance"];
   const SIMPLE_PEOPLE: Array<[string, () => void]> = [
     ["a person with only this computer", () => vi.stubGlobal("window", desktopHere({ cloudAccount: { state: () => new Promise(() => {}), onState: () => () => {} } }))],
     ["This computer's rail, with My Cloud", () => vi.stubGlobal("window", desktopHere({ cloudAccount: { state: () => new Promise(() => {}), onState: () => () => {} }, workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) } }))],
@@ -93,7 +93,7 @@ describe("the Settings window", () => {
     for (const page of ["bots", "desktops", "data", "general"]) expect(advanced).toContain(page);
   });
 
-  it("keeps the rows a Simple person needs: language and notifications on This app", () => {
+  it("keeps notifications on This app and language on its own page", () => {
     fixture.advanced = false;
     const app = render("app");
     expect(app).toContain('data-settings-block="typing"');

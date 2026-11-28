@@ -1,4 +1,5 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { memoInLocale as memo } from "@/lib/locale-memo";
 import { MoreHorizontal, Pin } from "lucide-react";
 import type { RoomThreadSpeaker } from "../../../shared/room-threads";
 import { splitTranscriptCitations } from "@/lib/citations";
