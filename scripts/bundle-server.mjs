@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const server = join(root, "server");
 const desktopAgents = join(root, "dist-server", "desktop-agents");
 mkdirSync(desktopAgents, { recursive: true });
-for (const name of ["workbuddy-acp.mjs", "doubao-acp.mjs", "desktop-agent-auth.mjs", "workbuddy-acp-bridge.mjs"]) {
+for (const name of ["workbuddy-acp.mjs", "doubao-acp.mjs", "desktop-agent-auth.mjs", "workbuddy-acp-bridge.mjs", "doubao-acp-bridge.mjs"]) {
   copyFileSync(join(root, "scripts", name), join(desktopAgents, name));
 }
 

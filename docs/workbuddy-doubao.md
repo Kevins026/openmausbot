@@ -25,6 +25,20 @@ WorkBuddy 5.11.3 的初始 ACP 会话可能先返回随包附带的旧模型。�
 
 “已登录”表示供应商账号状态接口确认了登录，不代表已经验证每个模型的权限、额度和实际回复。检查超时或失败显示“待检查”，不会冒充已登录。旧版通用接入默认认为已登录的问题已针对这两个接入修复。
 
+### 豆包 Windows 工具启动失败
+
+豆包 CLI 2.38.4 的会话 MCP 子进程未继承 Windows 系统环境。缺少 `SystemRoot` 时，Node 的随机数初始化会直接崩溃，最终界面显示 `MCP server startup failed. (session/new)`，即使账号已登录也无法开始对话。启动器现在为会话中的 stdio 工具补齐必要系统变量；已有工具变量优先，HTTP 工具和其他请求保持原样，不转发其他应用凭据，也不通过关闭工具掩盖错误。
+
+2026-11-28 已在临时工作目录、全新会话中验证：修复前独立回声 MCP 工具启动失败，修复后会话正常创建，默认模型和豆包 2.1 Lite（`seed-lite-7b`）均经单次授权实际调用 `probe_echo` 并准确回复返回值 `OMB_DOUBAO_TOOL_OK_20261128`。当前安装中的启动器也通过同一 Lite 工具调用检查。仅有文本回复或“已登录”不能替代这一检查。测试没有操作现有机器人或聊天。
+
+回归检查：
+
+```powershell
+node node_modules/vitest/vitest.mjs run scripts/doubao-acp-bridge.test.mjs scripts/setup-desktop-agents.test.mjs scripts/desktop-agent-auth.test.mjs scripts/workbuddy-acp-bridge.test.mjs
+```
+
+打包或单独更新启动器时，须同时包含 `doubao-acp.mjs` 和 `doubao-acp-bridge.mjs`。修复不需要重新登录；电脑端后台应用更新后，连接同一后台的手机端也会使用修复后的启动器。
+
 本机账号配置仅向运行 OpenMausBot 的电脑管理员开放；手机仍可使用已经配置的模型，不能通过此入口执行本机配置或读取登录二维码。登录中间结果只留在内存，取消、成功、超时或退出时清理。WorkBuddy 登录页的临时密码不写日志，豆包二维码不写入项目文件。
 
 开发验证：

@@ -11,7 +11,7 @@ $taskResources = [IO.Path]::GetFullPath((Join-Path $taskInstall 'resources'))
 $taskStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 if (-not (Test-Path -LiteralPath (Join-Path $taskUiBuild 'index.html'))) { throw 'The UI build is missing.' }
 if (-not (Test-Path -LiteralPath (Join-Path $taskServerBuild 'index.js'))) { throw 'The server build is missing.' }
-foreach ($taskName in @('workbuddy-acp.mjs', 'doubao-acp.mjs', 'desktop-agent-auth.mjs', 'workbuddy-acp-bridge.mjs')) {
+foreach ($taskName in @('workbuddy-acp.mjs', 'doubao-acp.mjs', 'desktop-agent-auth.mjs', 'workbuddy-acp-bridge.mjs', 'doubao-acp-bridge.mjs')) {
     if (-not (Test-Path -LiteralPath (Join-Path $taskServerBuild "desktop-agents\$taskName"))) { throw "Missing account helper: $taskName" }
 }
 if (Get-Process -Name OpenMausBot -ErrorAction SilentlyContinue) { throw 'Close OpenMausBot before updating.' }

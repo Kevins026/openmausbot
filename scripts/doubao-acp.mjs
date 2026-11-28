@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { doubaoAuth } from "./desktop-agent-auth.mjs";
+import { doubaoAcpRequest } from "./doubao-acp-bridge.mjs";
 
 const cli = resolve(process.argv[2] ?? "");
 const candidates = /\.cmd$/i.test(cli) ? [
@@ -22,9 +24,14 @@ if (process.argv.includes("--omb-login") || process.argv.includes("--omb-auth-st
   process.exit(process.exitCode ?? 0);
 }
 const child = spawn(javascript ? process.execPath : entry, javascript ? [entry, ...args] : args, {
-  windowsHide: true, stdio: "inherit",
+  windowsHide: true, stdio: ["pipe", "inherit", "inherit"],
 });
-process.on("SIGINT", () => child.kill());
-process.on("SIGTERM", () => child.kill());
+child.stdin.on("error", () => {});
+const input = createInterface({ input: process.stdin });
+input.on("line", line => child.stdin.write(`${doubaoAcpRequest(line)}\n`));
+input.on("close", () => child.stdin.end());
+const stop = () => { child.stdin.end(); child.kill(); };
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
 child.on("error", (error) => { console.error(error.message); process.exitCode = 1; });
-child.on("close", (code) => { process.exitCode = code ?? 1; });
+child.on("close", (code) => { input.close(); process.stdin.destroy(); process.exitCode = code ?? 1; });
