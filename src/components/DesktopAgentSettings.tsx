@@ -88,7 +88,7 @@ export function DesktopAgentSettings() {
               <button type="button" className="ui-button" disabled={!!busy || signingIn} onClick={() => void load().then(found => { const row = found.find(row => row.id === agent.id); if (row) setPaths(previous => ({ ...previous, [agent.id]: row.path })); }).catch(() => setError(t("desktopAgents.refreshFailed")))}>{t("desktopAgents.detect")}</button>
               <button type="button" className="ui-button" disabled={!!busy || signingIn || !(paths[agent.id] ?? agent.path).trim()} onClick={() => void run(agent, "configure")}>{t("desktopAgents.saveCheck")}</button>
               {agent.configured && <button type="button" className="ui-button" disabled={!!busy || signingIn} onClick={() => void run(agent, "check")}>{t("desktopAgents.check")}</button>}
-              {agent.configured && agent.authenticated !== true && !signingIn && <button type="button" className="ui-button" disabled={!!busy} onClick={() => void run(agent, "login")}>{t("desktopAgents.login")}</button>}
+              {agent.configured && (agent.authenticated !== true || agent.id === "workbuddy") && !signingIn && <button type="button" className="ui-button" disabled={!!busy} onClick={() => void run(agent, "login")}>{t(agent.authenticated === true ? "accounts.signInAgain" : "desktopAgents.login")}</button>}
               {signingIn && <button type="button" className="ui-button" disabled={!!busy} onClick={() => void run(agent, "cancel")}>{t("common.cancel")}</button>}
             </div>
             {pending && <p role="status" className="flex items-center gap-2 text-[13px] text-ink-secondary"><Loader2 className="animate-spin motion-reduce:animate-none" size={14} />{t("desktopAgents.working")}</p>}

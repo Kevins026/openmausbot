@@ -18,11 +18,13 @@ export function doubaoAuthentication(output, exitCode) {
   return exitCode === 0 && /已登录|登录成功|logged[_ ]in|login_success|authenticated\s*[:=]\s*true/i.test(output) ? true : null;
 }
 
-export async function workbuddyAuth(command, entry, env, login) {
+export async function workbuddyAuth(command, entry, env, login, emitResult = emit) {
   let web;
   let child;
   let exited = false;
   let announced = false;
+  let loginStarted = false;
+  let startingAuthorization = false;
   const deadline = Date.now() + (login ? 10 * 60_000 : 35_000);
   const stop = () => { child?.stdin.end(); child?.kill(); };
   process.on("SIGTERM", stop);
@@ -47,15 +49,29 @@ export async function workbuddyAuth(command, entry, env, login) {
             const body = await response.json();
             const status = body.data ?? body;
             if (typeof status.authenticated === "boolean") {
-              if (!login || status.authenticated) { emit({ event: "status", authenticated: status.authenticated }); return; }
-              if (!announced) { emit({ event: "login", url: web.href }); announced = true; }
+              if (!login || (loginStarted && status.authenticated)) { emitResult({ event: "status", authenticated: status.authenticated }); return; }
+              if (!loginStarted) {
+                startingAuthorization = true;
+                const headers = { Authorization: `Bearer ${web.searchParams.get("password")}`, "x-codebuddy-request": "1", "content-type": "application/json" };
+                if (status.authenticated) {
+                  const logout = await fetch(new URL("/api/v1/auth/account/logout", web), { method: "POST", headers, body: "{}", signal: AbortSignal.timeout(10000) });
+                  if (!logout.ok) throw new Error("Could not restart account authorization.");
+                }
+                if (!announced) { emitResult({ event: "login", url: web.href }); announced = true; }
+                const authorization = await fetch(new URL("/api/v1/auth/account/login", web), { method: "POST", headers, body: "{}", signal: AbortSignal.timeout(45000) });
+                if (!authorization.ok) throw new Error("Could not start account authorization.");
+                loginStarted = true;
+                startingAuthorization = false;
+              }
             }
           }
-        } catch {}
+        } catch {
+          if (startingAuthorization) { emitResult({ event: "error", code: "authorization_failed" }); process.exitCode = 1; return; }
+        }
       }
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
-    emit({ event: "error", code: "auth_check_failed" });
+    emitResult({ event: "error", code: "auth_check_failed" });
     process.exitCode = 1;
   } finally { stop(); }
 }

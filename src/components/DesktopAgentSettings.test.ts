@@ -52,4 +52,9 @@ describe("desktop account settings", () => {
     expect(host.textContent).toContain("Signed in"); expect(button("Sign in")).toBeUndefined();
     expect(fixture.api.mock.calls.filter(([path]) => path !== "/api/desktop-agents")).toHaveLength(0);
   });
+  it("lets a WorkBuddy account authorize again even when its stored profile is present", async () => {
+    agent.id = "workbuddy"; agent.name = "WorkBuddy"; agent.configured = true; agent.authenticated = true;
+    await render(); button("Configure").click(); await settle();
+    expect(button("Sign in again")).toBeTruthy();
+  });
 });
