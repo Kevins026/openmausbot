@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { workbuddyAuth } from "./desktop-agent-auth.mjs";
 
 const root = resolve(process.argv[2] ?? process.env.OMB_WORKBUDDY_DIR ?? "");
 const entry = join(root, "resources", "app.asar.unpacked", "cli", "bin", "codebuddy");
@@ -13,6 +14,14 @@ if (!existsSync(entry)) {
 const login = process.argv.includes("--login");
 const info = process.argv.includes("--version") ? "--version" : process.argv.includes("--help") ? "--help" : null;
 const configDir = process.env.WORKBUDDY_CONFIG_DIR || join(homedir(), ".workbuddy");
+const authEnv = {
+  ...process.env, CODEBUDDY_FORCE_LITE_WB_BUNDLE: "1", CODEBUDDY_HOST: "workbuddy-desktop",
+  CODEBUDDY_CONFIG_DIR: configDir, WORKBUDDY_CONFIG_DIR: configDir,
+};
+if (process.argv.includes("--omb-login") || process.argv.includes("--omb-auth-status")) {
+  await workbuddyAuth(process.execPath, entry, authEnv, process.argv.includes("--omb-login"));
+  process.exit(process.exitCode ?? 0);
+}
 // WorkBuddy 5.11.3 ships only the lite bundle; its stdio ACP starts with --serve --acp.
 const child = spawn(process.execPath, [entry, ...(info ? [info] : ["--serve", ...(login ? ["--open"] : ["--acp"])])], {
   windowsHide: true,

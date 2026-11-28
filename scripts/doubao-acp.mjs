@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { doubaoAuth } from "./desktop-agent-auth.mjs";
 
 const cli = resolve(process.argv[2] ?? "");
 const candidates = /\.cmd$/i.test(cli) ? [
@@ -15,6 +16,11 @@ if (!entry) {
 // Doubao CLI 2.38.4 accepts --version at the top level, not after acp serve.
 const args = process.argv.includes("--version") ? ["--version"] : process.argv.includes("--help") ? ["--help"] : ["acp", "serve"];
 const javascript = /\.[cm]?js$/i.test(entry);
+if (process.argv.includes("--omb-login") || process.argv.includes("--omb-auth-status")) {
+  if (!javascript) { console.error("Use the Doubao npm launcher for account setup."); process.exit(1); }
+  await doubaoAuth(process.execPath, entry, process.argv.includes("--omb-login"));
+  process.exit(process.exitCode ?? 0);
+}
 const child = spawn(javascript ? process.execPath : entry, javascript ? [entry, ...args] : args, {
   windowsHide: true, stdio: "inherit",
 });

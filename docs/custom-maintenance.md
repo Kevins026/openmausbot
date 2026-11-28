@@ -4,10 +4,20 @@
 
 ## 版本基线
 
-- 上游稳定版：`v0.1.184`，提交 `aa64baefae8d94c5b032b4e0745b3d7fb7a07658`。
-- 定制记录日期：2026-11-27（北京时间）。
-- `package.json` 继续使用 `0.1.184`；本次是该版本的本地定制，没有另行伪造官方版本号。
+- 上游稳定版：`v0.1.186`，提交 `70eb44c1a27cd124b5dced709f024507693dbdc4`。
+- 最近维护日期：2026-11-28（北京时间）。
+- `package.json` 使用 `0.1.186`；本次是该版本的定制，没有另行伪造官方版本号。
 - `main` 保存稳定版本源码及定制改动，不直接追随上游尚未发布的 `main`。
+
+## 2026-11-28 改动
+
+适配本机自动更新后的官方 0.1.186，保留前一版模型菜单、供应商共存和推广提醒定制。新增 **设置 → AI → 本机账号**，即使新电脑还未配置供应商，也显示 WorkBuddy 和豆包入口。
+
+提供安装路径自动检测、保存并检查、真实账号状态、应用内豆包二维码、WorkBuddy 登录页面和取消操作；登录成功后自动刷新模型。不再把通用 ACP 的默认“已登录”作为这两个供应商的真实状态。登录仍由各供应商 CLI 存储和复用，不在配置或 GitHub 中保存密码和令牌。
+
+后台包包含辅助程序。新增 `scripts/install-app-update.ps1`，同时备份和更新 `resources/ui`、`resources/server`，检查应用版本并验证可执行文件、ASAR 和用户设置未变。该更新不替换官方手机 App；手机连接同一主机即可调用已配置的模型。
+
+0.1.186 上相关回归测试 163 项通过；新增配置路由、二维码页面、取消和重新启动 CLI 后读取持久账号状态使用隔离数据及合成 CLI 验证。前后端类型检查、构建和无 `node_modules` 的打包后台启动验证通过。合成测试不代表供应商实际模型调用成功，账号实测另行进行。
 
 ## 2026-11-27 改动
 
@@ -80,13 +90,13 @@ corepack pnpm build
 
 ## 更新现有 Windows 界面
 
-仅当源码基线与安装应用版本一致时使用；跨版本升级应重新打包完整应用。先执行构建，再完全退出 OpenMausBot，包括系统托盘。
+仅当源码基线与安装应用版本一致时使用；跨版本升级应重新打包完整应用。先执行界面和后台构建，再完全退出 OpenMausBot，包括系统托盘。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-ui-update.ps1 -UiBuildDir "$PWD\dist" -ExpectedVersion 0.1.184
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-app-update.ps1 -UiBuildDir "$PWD\dist" -ServerBuildDir "$PWD\dist-server" -ExpectedVersion 0.1.186
 ```
 
-脚本输出旧界面与配置备份位置。恢复旧界面时先退出应用，把当前 `resources/ui` 改名留存，再把对应 `resources/ui.backup.<时间>` 恢复为 `resources/ui`。本次界面更新不需要回滚配置；只有确需恢复配置时才使用对应配置备份，避免覆盖后续新增设置。
+脚本输出旧界面、后台与配置备份位置。回滚时先退出应用，将当前 `resources/ui` 和 `resources/server` 改名留存，再把同一时间的 `ui.backup.<时间>`、`server.backup.<时间>` 恢复到原名。安装操作不改配置；只有确需恢复配置时才使用对应配置备份，避免覆盖后续新增设置。旧 `install-ui-update.ps1` 仅适用于不包含后台改动的界面更新。
 
 构建完整 Windows 安装包使用：
 

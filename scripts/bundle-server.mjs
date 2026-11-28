@@ -2,13 +2,18 @@
 // packaged app ships no node_modules. Entry points keep their exact relative
 // paths under dist-server, where the server locates each proxy by path.
 import { build } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const server = join(root, "server");
+const desktopAgents = join(root, "dist-server", "desktop-agents");
+mkdirSync(desktopAgents, { recursive: true });
+for (const name of ["workbuddy-acp.mjs", "doubao-acp.mjs", "desktop-agent-auth.mjs"]) {
+  copyFileSync(join(root, "scripts", name), join(desktopAgents, name));
+}
 
 // yaml's Node export is CommonJS with dynamic requires that cannot run once
 // inlined into ESM; its browser export is the same parser without them.
@@ -158,6 +163,9 @@ copyFileSync(join(root, "scripts", "desktop-server-entry.mjs"), join(root, "dist
 const catalogSnapshot = join(root, "dist-server", "model-catalog", "models-dev.snapshot.json");
 mkdirSync(dirname(catalogSnapshot), { recursive: true });
 copyFileSync(join(server, "model-catalog", "models-dev.snapshot.json"), catalogSnapshot);
+
+// The starter apps' pages (server/local-apps/starters.ts), read from local-apps/starters/ beside the bundle.
+cpSync(join(server, "local-apps", "starters"), join(root, "dist-server", "local-apps", "starters"), { recursive: true });
 
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
 // policy module so the extension also works without the source checkout;

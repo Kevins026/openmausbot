@@ -11,6 +11,7 @@
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 import { hermesSteerAnswer } from "./hermes.ts";
 import { resolveCustomAcpModels } from "./custom-model-catalog.ts";
+import { checkDesktopAgentAuth, desktopAgentCommand } from "../../desktop-agents.ts";
 
 const CONFIGURE_HINT =
   'a custom ACP engine needs its command — add "config": { "cli": "<your-agent> acp" } to this instance in config.json, or use Set CLI… under Settings → AI → Providers';
@@ -48,8 +49,20 @@ export const CustomAcpDriver: typeof base = {
     // What the person reads names their agent ("My Agent"), never "Custom (ACP)".
     const name = input.displayName?.trim();
     const steer = input.config.steer === true;
-    return (name || steer
+    const desktopAgent = desktopAgentCommand(input.config.cli);
+    const provider = await (name || steer
       ? createAcpDriver({ ...support, ...(name ? { displayName: name } : {}), ...(steer ? { steer: STEER } : {}) })
       : base).create(input);
+    if (!desktopAgent) return provider;
+    const snapshot = provider.snapshot.bind(provider);
+    provider.snapshot = async () => {
+      const original = await snapshot();
+      if (original.state !== "available") return original;
+      const status = await checkDesktopAgentAuth(input.config.cli);
+      if (status.authenticated === true) return { ...original, authenticated: true };
+      return { ...original, state: "unavailable" as const, authenticated: false,
+        reason: status.authenticated === false ? "Sign in under Settings → AI → Desktop accounts." : "Check this account under Settings → AI → Desktop accounts." };
+    };
+    return provider;
   },
 };
