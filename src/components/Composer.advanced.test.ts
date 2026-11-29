@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Advanced mode's composer on a wider screen: the field on its own line, then one quiet footer row with a + that holds
-// every tool, the model, chips only for what this conversation changes, and on the right Context, the mic and one round
+// every tool, chips only for what this conversation changes, and on the right Context, the mic and one round
 // button that calls, or sends while there is something to send.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -123,7 +123,7 @@ describe("the Advanced composer in a bot chat", () => {
     expect(classes(".mention-editor")).toContain("basis-full");
   });
 
-  it("keeps the footer calm: a quiet +, the model, Context, and one call button with no chevron of its own", () => {
+  it("keeps the footer calm: a quiet +, Context, and one call button with no duplicate model picker", () => {
     render({ bot });
     const tools = container.querySelector("[data-composer-tools]")!;
     expect(tools.querySelector("[data-composer-plus]")).not.toBeNull();
@@ -134,8 +134,8 @@ describe("the Advanced composer in a bot chat", () => {
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
-    expect(tools.querySelector("[data-test-model]")).not.toBeNull();
-    expect(fixture.model).toMatchObject({ bot: { id: "atlas" }, threadId: "atlas-thread", quiet: true });
+    expect(tools.querySelector("[data-test-model]")).toBeNull();
+    expect(fixture.model).toBeNull();
     expect(container.querySelector("[data-composer-context]")).not.toBeNull();
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", modeMenu: false });
     expect(fixture.call?.fill).toBeUndefined();
@@ -225,10 +225,10 @@ describe("the Advanced composer in a bot chat", () => {
     expect(fixture.call).toMatchObject({ placement: "composer", modeMenu: false });
   });
 
-  it("keeps the model in the footer while the conversation loads, with the tools put away", () => {
+  it("keeps the tools put away while the conversation loads without duplicating the header model", () => {
     render({ bot: { ...bot, awaitingThreadSnapshot: true } });
     expect(plus()).toBeNull();
-    expect(container.querySelector("[data-test-model]")).not.toBeNull();
+    expect(container.querySelector("[data-test-model]")).toBeNull();
   });
 });
 

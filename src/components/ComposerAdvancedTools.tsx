@@ -2,13 +2,12 @@ import { approvalModeFor } from "../../shared/approval-mode";
 import { personPin, type Place } from "@/lib/place";
 import type { Bot, Task } from "@/state/store";
 import { ApprovalChip, GoalToggle } from "./ComposerPlusMenu";
-import { ModelPicker } from "./ModelPicker"; import { isPlaceId } from "@/lib/place-chat"; import { PlacedModelPill } from "./PlacedBotMenu";
 import { PhonePlus } from "./PhonePlus";
 import { PlaceChip } from "./PlaceChip";
 import type { ApprovalChoice } from "./thread-approval";
 
 /**
- * The start of Advanced mode's footer under the field: one + holding every tool, the model, and a chip only for what
+ * The start of Advanced mode's footer under the field: one + holding every tool, and a chip only for what
  * this conversation changes: Work until done while it is on, an approval level other than the bot's own, a pinned place.
  */
 export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient, onAttach, goal, teach, approval, callBotId, onPin }: {
@@ -33,7 +32,6 @@ export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient
         <PhonePlus quiet onAttach={onAttach} goal={goal} teach={teach} callBotId={callBotId}
           approval={approval && bot && { name: bot.name, choice: approval }} place={place} />
       )}
-      {bot && (isPlaceId(bot.id) ? <PlacedModelPill bot={bot} quiet /> : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} quiet />)}
       {!locked && goal?.on && <GoalToggle {...goal} />}
       {!locked && ownLevel && <ApprovalChip choice={approval} quiet />}
       {!locked && place && personPin(task) && <PlaceChip bot={place.bot} task={task} live={place.disabled} disabled={place.disabled} onPin={onPin} />}

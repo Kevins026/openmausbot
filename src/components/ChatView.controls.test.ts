@@ -129,10 +129,12 @@ describe("the header's right side", () => {
     expect(controls).toContain('title="Stop this turn"');
   });
 
-  it("leaves Advanced mode's model, computer and ⋯ exactly as they were, the inspector unlocked", () => {
+  it("keeps the unified model picker in the Advanced header, with no duplicate in the composer", () => {
     fixture.advanced = true;
-    const { markup } = header();
-    expect(markup).toContain("data-test-model-control");
+    const { markup, controls } = header();
+    expect(controls).toContain("data-test-model-control");
+    expect(markup.match(/data-test-model-control/g)).toHaveLength(1);
+    expect(fixture.model).toMatchObject({ header: true, threadId: "selected" });
     expect(markup).toContain('data-tour="computer"');
     expect(markup).toContain('data-testid="chat-more"');
     const more = fixture.menus.find((menu) => menu.ariaLabel === "More")!;
@@ -655,14 +657,14 @@ describe("thread control placement", () => {
     expect(badge[2].split(" ")).toContain("@max-4xl/chathead:sr-only");
   });
 
-  it("shows the selected thread's model and its level under the composer's field in Advanced", () => {
+  it("shows the selected thread's model in the Advanced header and keeps approval in the composer", () => {
     fixture.menus = [];
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup.match(/data-test-model-control/g)).toHaveLength(1);
-    expect(markup.indexOf("data-test-model-control")).toBeGreaterThan(markup.indexOf("<textarea"));
-    expect(markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf('role="log"'))).not.toContain("data-test-model-control");
+    expect(markup.indexOf("data-test-model-control")).toBeLessThan(markup.indexOf("<textarea"));
+    expect(markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf('role="log"'))).toContain("data-test-model-control");
     expect(markup).not.toContain('aria-label="Thread settings"');
-    expect(fixture.model).toMatchObject({ threadId: "selected", quiet: true, bot: { busy: false, modelSelection: { model: "thread-model" } } });
+    expect(fixture.model).toMatchObject({ header: true, threadId: "selected", bot: { busy: false, modelSelection: { model: "thread-model" } } });
     expect(levelRows().find((row) => row.key === "approval:ask")?.active).toBe(true);
     pickLevel("auto");
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "updateTask", botId: "bot", threadId: "selected", patch: { approvalMode: "auto" } });

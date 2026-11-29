@@ -56,8 +56,8 @@ function ownModelThread(threadModel: string, botModel: string, others: Array<[st
 let host: HTMLDivElement;
 let root: Root;
 const parentKey = vi.fn();
-const render = (bot = scout()) => flushSync(() => root.render(createElement("div", { onKeyDown: (event: { key: string }) => parentKey(event.key) },
-  createElement(ModelPicker, { bot, threadId: bot.threadId }))));
+const render = (bot = scout(), header = false) => flushSync(() => root.render(createElement("div", { onKeyDown: (event: { key: string }) => parentKey(event.key) },
+  createElement(ModelPicker, { bot, threadId: bot.threadId, header }))));
 const settle = async () => {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
@@ -99,11 +99,12 @@ afterEach(() => {
 });
 
 describe("choosing a model with the keyboard", () => {
-  it("shows one selected tool in a dropdown and filters its models without saving a model change", async () => {
+  it.each([false, true])("shows one selected tool in the header dropdown and filters its models without saving a model change (advanced: %s)", async (advanced) => {
+    fixture.advanced = advanced;
     const workbuddy: InstanceInfo = { instanceId: "workbuddy", driverKind: "customAcp", displayName: "WorkBuddy", access: "custom",
       snapshot: { state: "available", authenticated: true }, models: { default: "auto", options: [{ id: "auto", label: "WorkBuddy default", custom: true }] } };
     fixture.instances = [claude(three), workbuddy];
-    render();
+    render(scout(), true);
     await openWith("click");
     const select = document.querySelector<HTMLSelectElement>("[data-simple-tool-select]")!;
     expect(select.tagName).toBe("SELECT");

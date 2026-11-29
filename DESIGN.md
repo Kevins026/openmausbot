@@ -41,7 +41,8 @@ The app has three places: the **sidebar** (bots and conversations), the
 where they belong instead of adding new places.
 
 - **No new header buttons.** The chat header shows the bot, its model and its
-  screen; Advanced mode's composer shows the model under its field instead. Anything else goes in the bot panel, a menu or the command palette.
+  screen in both modes. The model menu starts with one tool/account dropdown,
+  followed by that tool's models. Anything else goes in the bot panel, a menu or the command palette.
   A button that exists only while the conversation has what it shows (its
   pinned message) is fine: it opens a menu and is gone when there is nothing
   to show. One exception: **New thread** (a plus, also ⌘T) sits at the end of the
@@ -388,9 +389,9 @@ on. Simple is the default for new installs.
   threads as a tree under its row), Simple may offer a shortcut to the same
   thing there instead of a second copy of it: a menu, or the threads unfolded
   under the bot's row, that opens on a click of a small chevron, never on
-  hover. A second: Advanced mode's composer puts
-  the field on its own line with a footer row under it, and the model and
-  effort picker sits in that footer, next to the + menu both modes share.
+  hover. Advanced mode's composer puts the field on its own line with a
+  footer row under it. Both modes keep the model and effort picker in the
+  chat header, with one tool/account dropdown above its models.
 - **Switching modes never loses data.**
 
 ## 14. Accessibility

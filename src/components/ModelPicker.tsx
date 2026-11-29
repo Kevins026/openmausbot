@@ -206,12 +206,13 @@ export function ModelPicker({
   className,
   contained = false,
   label,
-  size = "md", quiet = false, folded = false,
+  size = "md", quiet = false, folded = false, header = false,
 }: {
   bot: Bot;
   threadId?: string;
   className?: string;
   contained?: boolean;
+  header?: boolean;
   label?: ReactNode;
   size?: "sm" | "md"; quiet?: boolean; /** The header's pill folds to its mark while a side panel narrows the chat. */ folded?: boolean;
 }) {
@@ -228,7 +229,8 @@ export function ModelPicker({
   const [probing, setProbing] = useState<ReadonlySet<string>>(() => new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [scope, setScope] = useState<"bot" | "thread">("thread");
-  const advanced = useAdvancedMode();
+  const advancedMode = useAdvancedMode();
+  const advanced = advancedMode && !header;
   const ownerOrAdmin = useOwnerOrAdmin();
   // A guest changes only their own conversation's model, never the shared bot's default; thread-only until authority loads.
   const simpleUpdatesBotDefault = ownerOrAdmin === true;
@@ -250,7 +252,7 @@ export function ModelPicker({
 
   const floating = typeof document !== "undefined";
   const simpleView = !advanced && !fullView;
-  const popoverWidth = simpleView ? SIMPLE_POPOVER_WIDTH : POPOVER_WIDTH;
+  const popoverWidth = simpleView || header ? SIMPLE_POPOVER_WIDTH : POPOVER_WIDTH;
   useLayoutEffect(() => {
     if (!open) return;
     const place = (event?: Event) => {
@@ -674,9 +676,20 @@ export function ModelPicker({
       {follows !== undefined && (
         <FollowBotModelRow name={profile.name} model={botModelName} follows={follows} onPick={pickBotModel} />
       )}
-      <div className="flex min-h-0 min-w-0 flex-1">
-        {pickerInstances.length > 0 && <ModelEngineRail instances={pickerInstances} selectedInstance={railInstance} claudeInstance={claudeRailInstance} openaiInstance={openaiRailInstance} onSelect={selectRail}
-          onAddApiKeys={remote ? undefined : openApiKeys} />}
+      <div className={cn("flex min-h-0 min-w-0 flex-1", header && "flex-col")}>
+        {pickerInstances.length > 0 && (header ? (
+          <div className="shrink-0 border-b border-hairline px-3.5 py-2">
+            <label htmlFor={`${menuId}-setup-tool`} className="mb-1.5 block text-[11px] text-ink-tertiary">{t("settings.engines.title")}</label>
+            <Select id={`${menuId}-setup-tool`} variant="quiet" size="sm" className="w-full"
+              value={railInstance?.instanceId ?? ""} onChange={(event) => {
+                const instance = pickerInstances.find((candidate) => candidate.instanceId === event.target.value);
+                if (instance) selectRail(instance);
+              }}>
+              {pickerInstances.map((instance) => <option key={instance.instanceId} value={instance.instanceId}>{engineDisplayName(instance)}</option>)}
+            </Select>
+          </div>
+        ) : <ModelEngineRail instances={pickerInstances} selectedInstance={railInstance} claudeInstance={claudeRailInstance} openaiInstance={openaiRailInstance} onSelect={selectRail}
+          onAddApiKeys={remote ? undefined : openApiKeys} />)}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {threadId && simpleUpdatesBotDefault && (
