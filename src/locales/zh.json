@@ -10681,7 +10681,7 @@
   "sidebar.preview.waitingFor": "等待你处理：{what}",
   "sidebar.threads.main": "主对话",
   "model.effort.ultra": "极致",
-  "model.simple.botsModelScope": "{name} 使用的模型，用于其所有对话",
+  "model.simple.botsModelScope": "{name} 的默认模型；未单独指定模型的对话将跟随使用。",
   "model.simple.auto": "自动",
   "model.simple.thinkingAuto": "推荐。按每条消息选择思考强度。",
   "model.simple.effortHint.none": "不额外思考，回复最快。",
