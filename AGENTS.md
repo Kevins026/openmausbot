@@ -6,6 +6,14 @@ isolated fixture; never verify mutations against the user's live app or data.
 
 UI changes follow [`DESIGN.md`](DESIGN.md).
 
+## Custom desktop updates
+
+Keep upstream automatic checks, downloads and installation disabled for this
+fork. Version upgrades require the owner's explicit approval in the session;
+never re-enable an update feed or run an upstream installer automatically.
+Preserve local accounts, bots, conversations and the custom UI when applying
+an approved update. See `docs/custom-maintenance.md` for the installed baseline.
+
 ## Comments
 
 Write a comment only for what the code cannot say:

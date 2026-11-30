@@ -16,7 +16,12 @@ const CLOUD = "https://home-7f3k2.fly.dev";
 const OTHER = "https://bots.example.test";
 const OWN = "https://omb-c-a.fly.dev";
 
-const fixture = vi.hoisted(() => ({ autoUpdater: null, handlers: new Map(), home: "" }));
+const fixture = vi.hoisted(() => ({ autoUpdater: null, handlers: new Map(), home: "", customBuild: false }));
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, existsSync: (path) => String(path).endsWith("/custom-build.json") ? fixture.customBuild : actual.existsSync(path) };
+});
 
 vi.mock("electron", () => ({
   app: { isPackaged: true, getPath: () => fixture.home, getVersion: () => "1.0.0", hide: vi.fn() },
@@ -122,9 +127,24 @@ const settle = async () => {
 };
 
 beforeEach(() => {
+  fixture.customBuild = false;
   fixture.home = mkdtempSync(join(tmpdir(), "omb-updater-home-"));
   localOriginModule.setLocalOrigin(LOCAL);
   vi.useFakeTimers();
+});
+
+it("a custom build never checks, downloads or installs upstream updates, including manual update requests", async () => {
+  fixture.customBuild = true;
+  const { updater, autoUpdater } = await load(() => true);
+  updater.startUpdater();
+  await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+  await updater.appUpdater().check();
+  updater.appUpdater().install();
+  expect(updater.appUpdater().state()).toBeNull();
+  expect(updater.unattendedUpdates()).toBe("none");
+  expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+  expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+  expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
 });
 afterEach(() => {
   vi.clearAllTimers();

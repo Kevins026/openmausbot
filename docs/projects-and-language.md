@@ -35,12 +35,12 @@ Windows 自动检测已安装的 Codex 桌面程序；未找到时可在项目�
 node scripts/prepare-language-package.mjs "$env:LOCALAPPDATA/Programs/openmausbot/resources/app.asar" ".omb-scratch/language-package-new"
 ```
 
-输出目录必须不存在。脚本只接受已审查的 `0.1.186`，只允许改变菜单所需的中英语言文件及设置入口白名单，并逐个核对其他原安装文件内容不变。
+输出目录必须不存在。脚本只接受与源码一致且已审查的 `0.1.186` 或 `0.1.187`，只允许改变中英菜单语言、设置入口白名单及定制更新保护，并逐个核对其他原安装文件内容不变。定制标记使原作者更新器停止启动，安装脚本另备份并停用 `app-update.yml`。升级必须先取得用户本人明确同意。
 
 退出 OpenMausBot（含托盘）后安装：
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-app-update.ps1 -UiBuildDir "$PWD/dist" -ServerBuildDir "$PWD/dist-server" -AppAsarBuildPath "$PWD/.omb-scratch/language-package-new/app.asar" -ExpectedVersion 0.1.186
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-app-update.ps1 -UiBuildDir "$PWD/dist" -ServerBuildDir "$PWD/dist-server" -AppAsarBuildPath "$PWD/.omb-scratch/language-package-new/app.asar" -ExpectedVersion 0.1.187
 ```
 
 安装前核对原包与补丁清单哈希；备份界面、后台、应用语言包和配置。保留原 EXE、模型账号配置及对话数据。没有语言包参数时，安装脚本继续保持原有“不修改 ASAR”的行为。

@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$UiBuildDir,
     [Parameter(Mandatory=$true)][string]$ServerBuildDir,
     [string]$AppAsarBuildPath,
-    [string]$ExpectedVersion = '0.1.186'
+    [string]$ExpectedVersion = '0.1.187'
 )
 $ErrorActionPreference = 'Stop'
 $taskUiBuild = (Resolve-Path -LiteralPath $UiBuildDir).Path
@@ -26,7 +26,8 @@ if ($AppAsarBuildPath) {
     $taskAsarBuild = (Resolve-Path -LiteralPath $AppAsarBuildPath).Path
     $taskAsarReport = Get-Content -LiteralPath "$taskAsarBuild.manifest.json" -Raw | ConvertFrom-Json
     if ($taskAsarReport.version -ne $ExpectedVersion -or $taskAsarReport.sourceSha256 -ne (Get-FileHash -LiteralPath (Join-Path $taskResources 'app.asar') -Algorithm SHA256).Hash -or $taskAsarReport.resultSha256 -ne (Get-FileHash -LiteralPath $taskAsarBuild -Algorithm SHA256).Hash) { throw 'Application language package does not match this installation.' }
-    foreach ($taskChanged in $taskAsarReport.changed) { if ($taskChanged -notin @('src/locales/en.json','src/locales/zh.json','electron/preload.cjs')) { throw 'Unexpected application package change.' } }
+    if (-not $taskAsarReport.customUpdatesProtected) { throw 'Custom update protection is required.' }
+    foreach ($taskChanged in $taskAsarReport.changed) { if ($taskChanged -notin @('src/locales/en.json','src/locales/zh.json','electron/preload.cjs','electron/updater.mjs','electron/custom-build.json')) { throw 'Unexpected application package change.' } }
 } else { $taskUnchanged += (Join-Path $taskResources 'app.asar') }
 $taskHashes = @{}
 foreach ($taskFile in $taskUnchanged) { $taskHashes[$taskFile] = (Get-FileHash -LiteralPath $taskFile -Algorithm SHA256).Hash }
@@ -68,6 +69,10 @@ try {
         if (Test-Path -LiteralPath $taskJob.Backup) { Move-Item -LiteralPath $taskJob.Backup -Destination $taskJob.Target }
     }
     throw
+}
+$taskUpdateFeed = Join-Path $taskResources 'app-update.yml'
+if ($taskAsarReport.customUpdatesProtected -and (Test-Path -LiteralPath $taskUpdateFeed)) {
+    Move-Item -LiteralPath $taskUpdateFeed -Destination "$taskUpdateFeed.disabled.$taskStamp"
 }
 foreach ($taskFile in $taskUnchanged) { if ((Get-FileHash -LiteralPath $taskFile -Algorithm SHA256).Hash -ne $taskHashes[$taskFile]) { throw 'Unexpected change to the executable, application package or user settings.' } }
 [PSCustomObject]@{ ok=$true; version=$ExpectedVersion; backups=@($taskJobs | ForEach-Object { $_.Backup }); configUnchanged=$true } | ConvertTo-Json -Compress

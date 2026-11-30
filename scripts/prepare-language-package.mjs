@@ -13,7 +13,7 @@ if (!process.argv[2] || !process.argv[3] || !existsSync(source) || existsSync(ou
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const read = path => asar.extractFile(source, normalize(path));
 const version = JSON.parse(read("package.json").toString()).version;
-if (version !== "0.1.186") throw new Error("Only the reviewed 0.1.186 package is supported.");
+if (version !== JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version || !["0.1.186", "0.1.187"].includes(version)) throw new Error("The installed package must match the reviewed source version.");
 const files = asar.listPackage(source).map(path => path.replaceAll("\\", "/").replace(/^\/+/, ""));
 for (const file of files) {
   const info = asar.statFile(source, normalize(file));
@@ -48,10 +48,17 @@ const after = before.replace(/(const FIXED_SETTINGS_ACTIONS = new Set\(\[)([\s\S
 });
 if (after === before && !before.includes('"language"')) throw new Error("Installed settings allowlist was not found.");
 writeFileSync(preloadFile, after);
+const updaterFile = join(extracted, "electron/updater.mjs");
+const updaterBefore = readFileSync(updaterFile, "utf8").replaceAll("\r\n", "\n");
+const updaterAfter = updaterBefore.replace('export function startUpdater(signals = null) {\n  if (!app.isPackaged) {', 'export function startUpdater(signals = null) {\n  if (!app.isPackaged || existsSync(new URL("./custom-build.json", import.meta.url))) {');
+if (updaterAfter !== readFileSync(join(root, "electron/updater.mjs"), "utf8").replaceAll("\r\n", "\n")) throw new Error("Installed updater differs from the reviewed source.");
+writeFileSync(updaterFile, updaterAfter);
+const marker = readFileSync(join(root, "electron/custom-build.json"));
+writeFileSync(join(extracted, "electron/custom-build.json"), marker);
 const destination = join(output, "app.asar");
 await asar.createPackage(extracted, destination);
 asar.uncache(destination);
-const allowed = new Set(["src/locales/en.json", "src/locales/zh.json", "electron/preload.cjs"]);
+const allowed = new Set(["src/locales/en.json", "src/locales/zh.json", "electron/preload.cjs", "electron/updater.mjs", "electron/custom-build.json"]);
 const changed = [];
 for (const file of files) {
   if (asar.statFile(source, normalize(file)).files) continue;
@@ -60,6 +67,8 @@ for (const file of files) {
     changed.push(file);
   }
 }
-const report = { version, sourceSha256: sha(readFileSync(source)), resultSha256: sha(readFileSync(destination)), changed, translated, nativeChineseComplete: true };
+if (sha(asar.extractFile(destination, normalize("electron/custom-build.json"))) !== sha(marker)) throw new Error("Custom update protection marker missing.");
+if (!changed.includes("electron/custom-build.json")) changed.push("electron/custom-build.json");
+const report = { version, sourceSha256: sha(readFileSync(source)), resultSha256: sha(readFileSync(destination)), changed, translated, nativeChineseComplete: true, customUpdatesProtected: true };
 writeFileSync(`${destination}.manifest.json`, JSON.stringify(report, null, 2) + "\n");
 console.log(JSON.stringify({ ...report, destination }));
