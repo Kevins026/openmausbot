@@ -15,6 +15,7 @@ export interface LocalProject {
 interface ProjectState {
   projects: LocalProject[];
   codexPath?: string;
+  defaultParent?: string;
 }
 
 export class ProjectError extends Error {
@@ -65,14 +66,14 @@ export async function launchCodexProject(executable: string, folder: string): Pr
 }
 
 export class ProjectRegistry {
-  readonly defaultParent: string;
+  private readonly fallbackParent: string;
   readonly dataDir: string;
   private readonly file: string;
   private detected: Promise<string | null> | undefined;
   constructor(dataDir: string, options: { defaultParent?: string; detect?: () => Promise<string | null>; launch?: typeof launchCodexProject } = {}) {
     this.dataDir = dataDir;
     this.file = join(dataDir, "projects.json");
-    this.defaultParent = options.defaultParent ?? join(dataHome(), "OpenMausProjects");
+    this.fallbackParent = options.defaultParent ?? join(dataHome(), "OpenMausProjects");
     this.detect = options.detect ?? (() => detectCodexDesktop());
     this.launch = options.launch ?? launchCodexProject;
   }
@@ -90,11 +91,16 @@ export class ProjectRegistry {
     writeFileAtomic(this.file, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
   }
   list(): LocalProject[] { return this.read().projects; }
+  get defaultParent(): string { return this.read().defaultParent ?? this.fallbackParent; }
+  configureParent(value: unknown): void {
+    if (typeof value !== "string" || !isAbsolute(value) || !existsSync(value) || !statSync(value).isDirectory()) throw new ProjectError("folder");
+    this.save({ ...this.read(), defaultParent: realpathSync(value) });
+  }
   create(value: unknown, parent?: unknown): LocalProject {
     const name = projectName(value);
     if (parent !== undefined && (typeof parent !== "string" || !isAbsolute(parent))) throw new ProjectError("folder");
     const chosen = typeof parent === "string" ? parent : this.defaultParent;
-    if (chosen === this.defaultParent) mkdirSync(chosen, { recursive: true });
+    if (chosen === this.fallbackParent) mkdirSync(chosen, { recursive: true });
     if (!existsSync(chosen) || !statSync(chosen).isDirectory()) throw new ProjectError("folder");
     const folder = join(realpathSync(chosen), name);
     const state = this.read();

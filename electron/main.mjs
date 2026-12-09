@@ -2815,7 +2815,7 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
   if (desktopShutdownStarted) return;
   session.defaultSession.on("will-download", (_event, item) => {
     if (mediaDownloads.claim(item)) return;
-    item.setSavePath(collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()));
+    item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()) });
     revealDownloadWhenDone(item, (filePath) => shell.showItemInFolder(filePath));
   });
   // Registry before lease: the lease and the child's OMB_DATA_DIR both follow a named environment.

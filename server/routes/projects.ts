@@ -33,6 +33,7 @@ export function createProjectRoutes(deps: { registry: ProjectRegistry; store: Pi
         }
         return json(res, 201, { project, botId, botFailed, codexCode, codexRequested: body?.openCodex === true && !codexCode });
       }
+      if (path === "/api/projects/parent") { deps.registry.configureParent(body?.path); return json(res, 200, { defaultParent: deps.registry.defaultParent }); }
       if (path === "/api/projects/codex") { deps.registry.configure(body?.path); return json(res, 200, { ok: true }); }
       const match = /^\/api\/projects\/([a-f0-9-]+)\/codex$/.exec(path);
       if (match) { await deps.registry.open(match[1]!); return json(res, 200, { requested: true }); }

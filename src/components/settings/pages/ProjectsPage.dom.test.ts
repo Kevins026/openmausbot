@@ -34,11 +34,30 @@ it("creates a project with explicit assistant and Codex choices, then opens its 
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Open in Codex after creating"]')!.click());
   await act(async () => button("Create project").click());
   const post = fixture.api.mock.calls.find(([, options]) => options?.method === "POST");
-  expect(JSON.parse(post![1].body)).toEqual({ name: project.name, createBot: true, openCodex: false });
+  expect(JSON.parse(post![1].body)).toEqual({ name: project.name, parent: "C:/fixture", createBot: true, openCodex: false });
   expect(host.textContent).toContain(project.path);
   expect(host.textContent).toContain("Project created.");
   await act(async () => button("Open conversation").click());
   expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "select", id: "project-bot" }, { type: "toggleAppSettings", open: false }]);
+});
+
+it("restores the saved parent after closing and reopening settings", async () => {
+  let saved = "C:/fixture";
+  fixture.api.mockImplementation(async (path, options) => {
+    if (path === "/api/projects/parent") { saved = JSON.parse(options.body).path; return { defaultParent: saved }; }
+    return { projects: [], defaultParent: saved, codexPath: null };
+  });
+  await mount();
+  await act(async () => {
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Save in"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "D:/业务项目");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => button("Save").click());
+  expect(saved).toBe("D:/业务项目");
+  await act(async () => root.render(null));
+  await mount();
+  expect(host.querySelector<HTMLInputElement>('input[aria-label="Save in"]')!.value).toBe(saved);
 });
 
 it("keeps the project name and refreshes an error message when the language changes", async () => {

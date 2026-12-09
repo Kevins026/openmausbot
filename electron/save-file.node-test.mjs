@@ -147,7 +147,7 @@ describe("attachment download destination", () => {
     const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
     const handler = main.indexOf('session.defaultSession.on("will-download"');
     assert.notEqual(handler, -1);
-    assert.match(main.slice(handler), /item\.setSavePath\(collisionFreeDownloadPath\(/);
+    assert.match(main.slice(handler), /item\.setSaveDialogOptions\(\{ defaultPath: collisionFreeDownloadPath\(/);
     assert.match(main.slice(handler), /revealDownloadWhenDone\(item, /);
     assert.ok(handler < main.indexOf("!deliveredCloudEntry) await showStartPlace();"));
   });

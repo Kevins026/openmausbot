@@ -9,6 +9,20 @@ const folders: string[] = [];
 const fixture = () => { const path = mkdtempSync(join(tmpdir(), "omb-projects-")); folders.push(path); return path; };
 afterEach(async () => { for (const path of folders.splice(0)) await removeTempDir(path); });
 
+it("remembers a chosen parent across restarts without moving existing projects", () => {
+  const home = fixture(), selected = fixture();
+  const registry = new ProjectRegistry(join(home, "data"), { defaultParent: home });
+  const original = registry.create("original");
+  registry.configureParent(selected);
+  const restarted = new ProjectRegistry(join(home, "data"));
+  expect(restarted.defaultParent).toBe(selected);
+  expect(restarted.create("new").path).toBe(join(selected, "new"));
+  expect(existsSync(original.path)).toBe(true);
+  expect(() => restarted.configureParent("relative")).toThrow("folder");
+  expect(() => restarted.configureParent(join(home, "missing"))).toThrow("folder");
+  expect(new ProjectRegistry(join(home, "data")).defaultParent).toBe(selected);
+});
+
 it.each(["", "..", "../outside", "folder\\escape", "CON", "aux.txt", "name.", "a:b", "x".repeat(61)])("rejects unsafe project name %j", name => {
   expect(() => projectName(name)).toThrow("name");
 });

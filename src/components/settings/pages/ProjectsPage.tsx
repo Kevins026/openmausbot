@@ -27,6 +27,7 @@ export function ProjectsPage() {
   const load = useCallback(async () => {
     const next = await api<ProjectsStatus>("/api/projects");
     setStatus(next);
+    setParent(next.defaultParent);
     return next;
   }, []);
   useEffect(() => { void load().catch(cause => setErrors([failure(cause)])); }, [load]);
@@ -44,6 +45,11 @@ export function ProjectsPage() {
     setNotice(result.codexRequested ? "requested" : "created");
     setErrors([...(result.codexCode ? [`projects.${result.codexCode}`] : []), ...(result.botFailed ? ["projects.botFailed"] : [])]);
   });
+  const saveParent = (value: string) => run(async () => {
+    const next = await api<{ defaultParent: string }>("/api/projects/parent", { method: "POST", body: JSON.stringify({ path: value.trim() }) });
+    setParent(next.defaultParent);
+    setStatus(current => current ? { ...current, defaultParent: next.defaultParent } : current);
+  });
   const showBot = (id: string) => {
     dispatch({ type: "select", id });
     dispatch({ type: "toggleAppSettings", open: false });
@@ -54,9 +60,10 @@ export function ProjectsPage() {
         <SettingRow title={t("projects.nameLabel")}><input className={`${SETTINGS_INPUT} max-w-[240px]`} aria-label={t("projects.nameLabel")}
           value={name} maxLength={60} disabled={busy} onChange={event => setName(event.target.value)} /></SettingRow>
         <SettingRow title={t("projects.parent")}>
-          <div className="flex min-w-0 items-center gap-2"><input className={`${SETTINGS_INPUT} min-w-0 max-w-[240px]`} aria-label={t("projects.parent")}
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2"><input className={`${SETTINGS_INPUT} min-w-0 max-w-[240px]`} aria-label={t("projects.parent")}
             value={parent} placeholder={status?.defaultParent} title={parent || status?.defaultParent} spellCheck={false} autoCapitalize="none" disabled={busy} onChange={event => setParent(event.target.value)} />
-          {window.ogb?.pickFolder && <button type="button" className="ui-button" disabled={busy} onClick={() => void window.ogb?.pickFolder?.(parent || status?.defaultParent).then(chosen => { if (chosen) setParent(chosen); }).catch(cause => setErrors([failure(cause)]))}>{t("projects.choose")}</button>}</div>
+          {window.ogb?.pickFolder && <button type="button" className="ui-button shrink-0 whitespace-nowrap" disabled={busy || !status} onClick={() => void window.ogb?.pickFolder?.(parent || status?.defaultParent).then(chosen => { if (chosen) void saveParent(chosen); }).catch(cause => setErrors([failure(cause)]))}>{t("projects.choose")}</button>}
+          <button type="button" className="ui-button shrink-0 whitespace-nowrap" disabled={busy || !status || !parent.trim() || parent.trim() === status.defaultParent} onClick={() => void saveParent(parent)}>{t("common.save")}</button></div>
         </SettingRow>
         <SettingRow title={t("projects.createBot")} subtitle={t("projects.botHint")}>
           <Switch aria-label={t("projects.createBot")} checked={createBot} disabled={busy} onClick={() => setCreateBot(!createBot)} />

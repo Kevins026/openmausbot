@@ -48,6 +48,12 @@ const after = before.replace(/(const FIXED_SETTINGS_ACTIONS = new Set\(\[)([\s\S
 });
 if (after === before && !before.includes('"language"')) throw new Error("Installed settings allowlist was not found.");
 writeFileSync(preloadFile, after);
+const mainFile = join(extracted, "electron/main.mjs");
+const mainBefore = readFileSync(mainFile, "utf8");
+const automaticDownload = 'item.setSavePath(collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()));';
+const chosenDownload = 'item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()) });';
+if (mainBefore.split(automaticDownload).length !== 2 && !mainBefore.includes(chosenDownload)) throw new Error("Installed download handler differs from the reviewed source.");
+writeFileSync(mainFile, mainBefore.replace(automaticDownload, chosenDownload));
 const updaterFile = join(extracted, "electron/updater.mjs");
 const updaterBefore = readFileSync(updaterFile, "utf8").replaceAll("\r\n", "\n");
 const updaterAfter = updaterBefore.replace('export function startUpdater(signals = null) {\n  if (!app.isPackaged) {', 'export function startUpdater(signals = null) {\n  if (!app.isPackaged || existsSync(new URL("./custom-build.json", import.meta.url))) {');
@@ -58,7 +64,7 @@ writeFileSync(join(extracted, "electron/custom-build.json"), marker);
 const destination = join(output, "app.asar");
 await asar.createPackage(extracted, destination);
 asar.uncache(destination);
-const allowed = new Set(["src/locales/en.json", "src/locales/zh.json", "electron/preload.cjs", "electron/updater.mjs", "electron/custom-build.json"]);
+const allowed = new Set(["src/locales/en.json", "src/locales/zh.json", "electron/main.mjs", "electron/preload.cjs", "electron/updater.mjs", "electron/custom-build.json"]);
 const changed = [];
 for (const file of files) {
   if (asar.statFile(source, normalize(file)).files) continue;

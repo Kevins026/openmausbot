@@ -27,7 +27,7 @@ if ($AppAsarBuildPath) {
     $taskAsarReport = Get-Content -LiteralPath "$taskAsarBuild.manifest.json" -Raw | ConvertFrom-Json
     if ($taskAsarReport.version -ne $ExpectedVersion -or $taskAsarReport.sourceSha256 -ne (Get-FileHash -LiteralPath (Join-Path $taskResources 'app.asar') -Algorithm SHA256).Hash -or $taskAsarReport.resultSha256 -ne (Get-FileHash -LiteralPath $taskAsarBuild -Algorithm SHA256).Hash) { throw 'Application language package does not match this installation.' }
     if (-not $taskAsarReport.customUpdatesProtected) { throw 'Custom update protection is required.' }
-    foreach ($taskChanged in $taskAsarReport.changed) { if ($taskChanged -notin @('src/locales/en.json','src/locales/zh.json','electron/preload.cjs','electron/updater.mjs','electron/custom-build.json')) { throw 'Unexpected application package change.' } }
+    foreach ($taskChanged in $taskAsarReport.changed) { if ($taskChanged -notin @('src/locales/en.json','src/locales/zh.json','electron/main.mjs','electron/preload.cjs','electron/updater.mjs','electron/custom-build.json')) { throw 'Unexpected application package change.' } }
 } else { $taskUnchanged += (Join-Path $taskResources 'app.asar') }
 $taskHashes = @{}
 foreach ($taskFile in $taskUnchanged) { $taskHashes[$taskFile] = (Get-FileHash -LiteralPath $taskFile -Algorithm SHA256).Hash }

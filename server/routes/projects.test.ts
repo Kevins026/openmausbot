@@ -58,6 +58,17 @@ it("keeps the project and reports partial success when its assistant fails", asy
   expect(f.launch).not.toHaveBeenCalled();
 });
 
+it("saves the default parent without creating a project or launching Codex", async () => {
+  const f = await fixture();
+  const parent = mkdtempSync(join(tmpdir(), "omb-parent-choice-")); folders.push(parent);
+  expect((await f.call("/parent", { path: parent })).status).toBe(200);
+  expect((await (await f.call()).json()).defaultParent).toBe(parent);
+  expect(f.registry.list()).toEqual([]);
+  expect(f.launch).not.toHaveBeenCalled();
+  expect((await f.call("/parent", { path: "relative" })).status).toBe(400);
+  expect(f.registry.defaultParent).toBe(parent);
+});
+
 it.each<RequestAuth>([
   { kind: "loopback", scopes: ["client"], trust: "service" },
   { kind: "loopback", scopes: ["admin"], companionDevice: "phone" },
