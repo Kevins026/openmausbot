@@ -50,6 +50,21 @@ beforeEach(() => {
 });
 
 describe("Skills library review and assignment controls", () => {
+  it("requires confirmation before deleting a library copy and sends its current content hash", async () => {
+    const item = { ...skill(), sha256: "a".repeat(64), assignedBots: [{ id: "bot", name: "Pepper" }] };
+    fixture.values[0] = [item];
+    const confirm = vi.fn((_message: string) => false);
+    vi.stubGlobal("window", { confirm });
+    try {
+      named(render(), "Delete order-audit from library").props.onClick!();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(confirm.mock.calls[0][0]).toContain("Pepper");
+      confirm.mockReturnValue(true);
+      named(render(), "Delete order-audit from library").props.onClick!();
+      await flush();
+      expect(fetch).toHaveBeenCalledWith("/api/skills-library/order-audit", expect.objectContaining({ method: "DELETE", body: JSON.stringify({ sha256: item.sha256 }) }));
+    } finally { vi.unstubAllGlobals(); }
+  });
   it("shows verified full source and requires explicit approval before enabling", async () => {
     named(render(), "Enable order-audit").props.onClick!();
     await flush();

@@ -931,6 +931,8 @@ export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: st
  * currently assigned to it. Version is null for locally imported skills. */
 export interface SkillsLibrarySkillWire {
   name: string;
+  /** Reviewed content hash used to reject stale deletion requests. */
+  sha256?: string;
   description: string;
   source: string;
   enabled: boolean;

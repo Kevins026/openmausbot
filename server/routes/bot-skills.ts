@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ownerOrAdmin } from "../request-auth.ts";
 
 import type { SkillsLibrarySkillWire } from "../../shared/wire.ts";
 import type { AppConfig } from "../config.ts";
@@ -7,7 +8,7 @@ import { setNativeSkillEnabled } from "../native-skill-choices.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
 import { fetchSkillFromSource, skillImportToken } from "../skill-fetch.ts";
 import { skillImportSummary } from "../skill-folder.ts";
-import { installLibrarySkill, librarySkillOptOuts, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, setLibrarySkillEveryBot, setLibrarySkillOptOut, setLibrarySkillReviewState, skillsLibraryEnabled, unassignLibrarySkill } from "../skill-library.ts";
+import { installLibrarySkill, librarySkillOptOuts, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, retireLibrarySkill, setLibrarySkillEveryBot, setLibrarySkillOptOut, setLibrarySkillReviewState, skillsLibraryEnabled, unassignLibrarySkill } from "../skill-library.ts";
 import {
   installSkill, listBotSkillsWithOrigin, listSkills, listStagedSkillWrites, parseSkillMd, removeSkill, scanSkillText, setSkillEnabled,
   type SkillListing, type StagedSkillWrite,
@@ -165,6 +166,7 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const skills: SkillsLibrarySkillWire[] = listLibrarySkills()
         .map((listing): SkillsLibrarySkillWire => ({
           name: listing.name,
+          sha256: index[listing.name]?.sha256,
           description: listing.description,
           source: listing.source,
           enabled: listing.enabled,
@@ -202,6 +204,19 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       return json(res, 201, { skill: installed });
     }
     m = path.match(/^\/api\/skills-library\/([a-z0-9-]+)$/);
+    if (m && method === "DELETE") {
+      if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
+      if (!ownerOrAdmin(auth)) return json(res, 403, { error: "Only an owner or administrator can delete library skills." });
+      const parsed = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict().safeParse(await readBody(req));
+      if (!parsed.success) return json(res, 400, { error: "A current skill content hash is required." });
+      const result = retireLibrarySkill(m[1]!, parsed.data.sha256);
+      if ("stale" in result) return json(res, 409, { error: "skills.library.deleteStale" });
+      if ("error" in result) return json(res, 409, { error: result.error });
+      for (const bot of store.bots) {
+        if (bot.assignedSkills?.includes(m[1]!)) store.patchBot(bot.id, { assignedSkills: bot.assignedSkills.filter(name => name !== m![1]) });
+      }
+      return json(res, 200, { ok: true, archived: true });
+    }
     if (m && method === "GET") {
       if (!skillsLibraryEnabled(cfg)) return json(res, 404, { error: "skills library is not enabled" });
       const text = readLibrarySkillFile(m[1]!);

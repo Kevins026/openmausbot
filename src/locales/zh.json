@@ -12450,5 +12450,10 @@
   "skills.imported.removeStaleConfirm": "从 OpenMausBot 移除“{name}”？来源文件夹已不存在，因此所有机器人都将移除 OpenMausBot 导入的副本。电脑上的文件不受影响。",
   "shortcuts.start-fresh": "在此对话中重新开始（保留消息）",
   "serverError.seats.full": "此服务器方案有 {seats} 个席位，已有 {used} 位成员可登录。请在 MausBot 账号中增加席位后重试邀请。",
-  "settings.browser.proxySavedPlaceholder": "代理已保存。输入新地址可替换。"
+  "settings.browser.proxySavedPlaceholder": "代理已保存。输入新地址可替换。",
+  "skills.library.delete": "从技能库删除 {name}",
+  "skills.library.deleteConfirm": "从技能库删除“{name}”？所有机器人将无法再使用此技能。\n目前分配给：{bots}\n文件会保留本机归档。",
+  "skills.library.deleteStale": "此技能已发生变化，请刷新列表后重新删除。",
+  "skills.management.removed": "技能已移除，已有会话保留。",
+  "skills.management.external": "由原工具或项目管理；不使用时可在此关闭。"
 }

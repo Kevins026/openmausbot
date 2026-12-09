@@ -12450,5 +12450,10 @@
   "projects.detecting": "Finding Codex desktop…",
   "projects.changePath": "Change path",
   "projects.retry": "Try again",
-  "projects.codexNotFound": "Codex desktop not found"
+  "projects.codexNotFound": "Codex desktop not found",
+  "skills.library.delete": "Delete {name} from library",
+  "skills.library.deleteConfirm": "Delete “{name}” from the library? It will no longer be available to any bot.\nCurrently assigned: {bots}\nA local archive of its files will be kept.",
+  "skills.library.deleteStale": "This skill has changed. Refresh the list and try deleting it again.",
+  "skills.management.removed": "Skill removed. Existing conversations are kept.",
+  "skills.management.external": "Managed by the original tool or project; switch it off here if unused."
 }

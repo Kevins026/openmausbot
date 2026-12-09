@@ -51,3 +51,16 @@ it("displays both the note and original name", () => {
   expect(host.textContent).toContain("界面设计");
   expect(host.textContent).toContain("frontend-design");
 });
+it("confirms removal and preserves tool-managed source folders", async () => {
+  const confirm = vi.fn(() => false);
+  window.confirm = confirm;
+  click(host.querySelector('[aria-label="Remove frontend-design"]')!);
+  expect(state.request).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true); state.request.mockResolvedValue({ ok: true });
+  click(host.querySelector('[aria-label="Remove frontend-design"]')!);
+  await settle();
+  expect(state.request).toHaveBeenCalledWith("/api/bots/one/skills/frontend-design", { method: "DELETE" });
+  expect(refresh).toHaveBeenCalledOnce();
+  render("one", [{ ...skill, origin: "native" }]);
+  expect(host.querySelector('[aria-label="Remove frontend-design"]')).toBeNull();
+});

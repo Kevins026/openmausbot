@@ -1,7 +1,7 @@
 // Security: local browse only, with no registry and no network fetch, so an import is exactly the bytes pasted here.
-import { Search, X } from "lucide-react";
+import { Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { intlLocale, t } from "@/lib/i18n";
+import { intlLocale, t, tFromServer } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { useStore } from "@/state/store";
 import { Card, Switch } from "./SettingsPrimitives";
@@ -119,6 +119,22 @@ export function SkillsSection() {
 
   const unassign = async (skill: SkillsLibrarySkillWire, botId: string) => {
     await putAssignments(botId, skill.name, true);
+  };
+
+  const remove = async (skill: SkillsLibrarySkillWire) => {
+    if (busy.current || importing || !skill.sha256) return;
+    if (!window.confirm(t("skills.library.deleteConfirm", { name: skill.name, bots: skill.assignedBots.map(bot => bot.name).join(", ") || t("skills.library.notAssigned") }))) return;
+    busy.current = true; setWorking(skill.name); setError("");
+    try {
+      const response = await serverFetch(`/api/skills-library/${encodeURIComponent(skill.name)}`, {
+        method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ sha256: skill.sha256 }),
+      });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(tFromServer(body.error ?? "", t("skills.error.remove")));
+      setViewing(null);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("skills.error.remove")); }
+    finally { busy.current = false; setWorking(""); }
   };
 
   const toggle = async (skill: SkillsLibrarySkillWire, reviewed = false) => {
@@ -272,6 +288,9 @@ export function SkillsSection() {
                       disabled={Boolean(working || importing)}
                       onClick={() => void toggle(skill)}
                     />
+                    <button type="button" className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                      aria-label={t("skills.library.delete", { name: skill.name })} title={t("skills.library.delete", { name: skill.name })}
+                      disabled={Boolean(working || importing) || !skill.sha256} onClick={() => void remove(skill)}><Trash2 size={15} /></button>
                   </div>
                   <LibrarySkillMeta skill={skill} />
                   <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-inset px-2.5 py-2">

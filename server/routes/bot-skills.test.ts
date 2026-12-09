@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
@@ -290,6 +290,34 @@ function storeImported(name: string, sourceFolder: string, withSource = true): s
 }
 
 describe("removing a skill from one bot", () => {
+  it("archives a library skill, rejects stale or unprivileged deletion, and clears assignments", async () => {
+    const name = `retired-${Math.random().toString(36).slice(2, 8)}`, text = learned(name);
+    installLibrarySkill({ name, instructions: text, source: "fixture", reviewState: "approved" });
+    const bots = [{ id: "one", assignedSkills: [name, "keep"] }, { id: "two", assignedSkills: [name] }];
+    let auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
+    const store = { bots, patchBot: (id: string, patch: object) => Object.assign(bots.find(bot => bot.id === id)!, patch) } as unknown as Store;
+    const route = createBotSkillsRoutes({ store, cfg: { features: { skillsLibrary: true } } as AppConfig, listBotSkills: () => [], readBotSkillFile: () => null, stagedSkillListing: staged => staged, team: false });
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      if (!await dispatchRoutes([route], { req, res, url, path: url.pathname, method: req.method!, auth, json, readBody })) json(res, 404, {});
+    });
+    servers.push(server); await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/skills-library`;
+    const listed = await (await fetch(base)).json();
+    const sha256 = listed.skills.find((skill: { name: string }) => skill.name === name).sha256;
+    const remove = (hash: string) => fetch(`${base}/${name}`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ sha256: hash }) });
+    expect((await remove("0".repeat(64))).status).toBe(409);
+    expect(readLibrarySkillFile(name)).toBe(text);
+    auth = { kind: "loopback", scopes: ["client"], trust: "service" } as RequestAuth;
+    expect((await remove(sha256)).status).toBe(403);
+    auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
+    expect((await remove(sha256)).status).toBe(200);
+    expect(readLibrarySkillFile(name)).toBeNull();
+    expect(bots.map(bot => bot.assignedSkills)).toEqual([["keep"], []]);
+    const archive = join(DATA_DIR, "skills-library", "archive", "retired");
+    const archived = readdirSync(archive).find(file => file.startsWith(`${name}.${sha256}`))!;
+    expect(readFileSync(join(archive, archived, "SKILL.md"), "utf8")).toBe(text);
+  });
   it("deletes a bot-owned skill, unassigns a shared one from that bot only, removes an imported one for that bot, and clears a stale import", async () => {
     const owned = `owned-${Math.random().toString(36).slice(2, 8)}`;
     const shared = `shared-${Math.random().toString(36).slice(2, 8)}`;

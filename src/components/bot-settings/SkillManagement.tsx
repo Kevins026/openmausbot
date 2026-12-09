@@ -28,6 +28,17 @@ export function SkillManagement({ botId, skills, onRefresh }: { botId: string; s
     setDrafts(current => { const next = { ...current }; delete next[skill.name]; return next; });
     setMessage(t("skills.management.saved"));
   });
+  const remove = (skill: ManagedSkill) => {
+    if (busy) return;
+    const confirmKey = skill.origin === "library" ? "skills.unassignConfirm" : skill.allBots ? "skills.allBots.removeConfirm" : skill.origin === "imported" ? "skills.imported.removeConfirm" : "botPanel.skills.removeConfirm";
+    if (!window.confirm(t(confirmKey, { name: skill.note ? `${skill.note} (${skill.name})` : skill.name }))) return;
+    void run(async () => {
+      await api(`/api/bots/${botId}/skills/${encodeURIComponent(skill.name)}${skill.allBots ? "/all-bots" : ""}`, { method: "DELETE" });
+      setSelected(current => current.filter(name => name !== skill.name));
+      await onRefresh();
+      setMessage(t("skills.management.removed"));
+    });
+  };
   const exportSelected = () => void run(async () => {
     const names = selected.filter(name => skills.some(skill => skill.name === name));
     const bundle = await api(`/api/bots/${botId}/skills?export=1&names=${encodeURIComponent(names.join(","))}`);
@@ -67,6 +78,8 @@ export function SkillManagement({ botId, skills, onRefresh }: { botId: string; s
         <input value={value} maxLength={160} disabled={busy} aria-label={t("skills.management.note", { name: skill.name })} placeholder={t("skills.management.placeholder")} onChange={event => setDrafts(current => ({ ...current, [skill.name]: event.target.value }))}
           className="min-w-0 flex-1 rounded-lg bg-inset px-2.5 py-2 text-[13px] text-ink placeholder:text-ink-tertiary" />
         <button type="button" className={actionClass} disabled={busy || value === (skill.note ?? "")} onClick={() => save(skill)}>{t("common.save")}</button>
+        {skill.origin === "native" || skill.origin === "project" ? <span className="basis-full text-[12px] text-ink-secondary">{t("skills.management.external")}</span> :
+          <button type="button" className={`${actionClass} hover:text-danger`} disabled={busy} aria-label={t("skills.removeName", { name: skill.name })} onClick={() => remove(skill)}>{t("skills.remove")}</button>}
       </div>;
     })}</div>
     {message && <p role="status" className="mt-3 text-[12px] text-ink-secondary">{message}</p>}
