@@ -52,8 +52,35 @@ const mainFile = join(extracted, "electron/main.mjs");
 const mainBefore = readFileSync(mainFile, "utf8");
 const automaticDownload = 'item.setSavePath(collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()));';
 const chosenDownload = 'item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()) });';
-if (mainBefore.split(automaticDownload).length !== 2 && !mainBefore.includes(chosenDownload)) throw new Error("Installed download handler differs from the reviewed source.");
-writeFileSync(mainFile, mainBefore.replace(automaticDownload, chosenDownload));
+if (mainBefore.split(automaticDownload).length !== 2 && !mainBefore.includes(chosenDownload) && !mainBefore.includes('item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(downloadLocation.directory(), item.getFilename()) });')) throw new Error("Installed download handler differs from the reviewed source.");
+let mainAfter = mainBefore.replace(automaticDownload, chosenDownload).replaceAll("\r\n", "\n");
+const replaceReviewed = (text, from, to) => {
+  if (text.includes(to)) return text;
+  if (text.split(from).length !== 2) throw new Error("Installed download code differs from the reviewed source.");
+  return text.replace(from, to);
+};
+for (const [from, to] of [
+  ['import { collisionFreeDownloadPath, defaultSaveName,', 'import { collisionFreeDownloadPath, createDownloadLocation, defaultSaveName,'],
+  ['const mediaDownloads = createMediaDownloads({', 'const downloadLocation = createDownloadLocation({ store: jsonFile(path.join(app.getPath("userData"), "download-location.json")), fallback: () => app.getPath("downloads"), log: slog });\nconst mediaDownloads = createMediaDownloads({'],
+  ['downloadsDir: () => app.getPath("downloads") });', 'downloadsDir: () => downloadLocation.directory(), saved: file => downloadLocation.remember(file) });'],
+  ['defaultSaveName(app.getPath("downloads"), defaultName)', 'defaultSaveName(downloadLocation.directory(), defaultName)'],
+  ['await copyTo(choice.filePath);\n    shell.showItemInFolder(choice.filePath);', 'await copyTo(choice.filePath);\n    downloadLocation.remember(choice.filePath);\n    shell.showItemInFolder(choice.filePath);'],
+  [chosenDownload, 'item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(downloadLocation.directory(), item.getFilename()) });'],
+  ['revealDownloadWhenDone(item, (filePath) => shell.showItemInFolder(filePath));', 'revealDownloadWhenDone(item, (filePath) => { downloadLocation.remember(filePath); shell.showItemInFolder(filePath); });'],
+]) mainAfter = replaceReviewed(mainAfter, from, to);
+writeFileSync(mainFile, mainAfter);
+const saveFile = join(extracted, "electron/save-file.mjs");
+const saveSource = readFileSync(join(root, "electron/save-file.mjs"), "utf8").replaceAll("\r\n", "\n");
+const helper = saveSource.slice(saveSource.indexOf("export function createDownloadLocation("), saveSource.indexOf("\nfunction normalizeSourcePath"));
+if (!helper.startsWith("export function createDownloadLocation(")) throw new Error("Missing reviewed download location helper.");
+const saveBefore = readFileSync(saveFile, "utf8").replaceAll("\r\n", "\n");
+if (saveBefore.includes("export function createDownloadLocation(") && !saveBefore.includes(helper)) throw new Error("Installed download helper differs from the reviewed source.");
+writeFileSync(saveFile, saveBefore.includes(helper) ? saveBefore : saveBefore + "\n" + helper + "\n");
+const contextFile = join(extracted, "electron/context-menu.mjs");
+let contextAfter = readFileSync(contextFile, "utf8").replaceAll("\r\n", "\n");
+contextAfter = replaceReviewed(contextAfter, 'openDir, downloadsDir, t =', 'openDir, downloadsDir, saved = () => {}, t =');
+contextAfter = replaceReviewed(contextAfter, 'else item.setSaveDialogOptions({ defaultPath: path.join(downloadsDir(), savedName(item)) });', 'else {\n          item.setSaveDialogOptions({ defaultPath: path.join(downloadsDir(), savedName(item)) });\n          item.once("done", (_event, state) => { if (state === "completed") saved(item.getSavePath()); });\n        }');
+writeFileSync(contextFile, contextAfter);
 const updaterFile = join(extracted, "electron/updater.mjs");
 const updaterBefore = readFileSync(updaterFile, "utf8").replaceAll("\r\n", "\n");
 const updaterAfter = updaterBefore.replace('export function startUpdater(signals = null) {\n  if (!app.isPackaged) {', 'export function startUpdater(signals = null) {\n  if (!app.isPackaged || existsSync(new URL("./custom-build.json", import.meta.url))) {');
@@ -64,7 +91,7 @@ writeFileSync(join(extracted, "electron/custom-build.json"), marker);
 const destination = join(output, "app.asar");
 await asar.createPackage(extracted, destination);
 asar.uncache(destination);
-const allowed = new Set(["src/locales/en.json", "src/locales/zh.json", "electron/main.mjs", "electron/preload.cjs", "electron/updater.mjs", "electron/custom-build.json"]);
+const allowed = new Set(["src/locales/en.json", "src/locales/zh.json", "electron/main.mjs", "electron/save-file.mjs", "electron/context-menu.mjs", "electron/preload.cjs", "electron/updater.mjs", "electron/custom-build.json"]);
 const changed = [];
 for (const file of files) {
   if (asar.statFile(source, normalize(file)).files) continue;

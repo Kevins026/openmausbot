@@ -71,7 +71,7 @@ export function savedName(item) {
  * own request would (the Cloud's session cookie, the desktop's owner header) and streams to disk, never into memory.
  * `claim(item)` runs first in the session's will-download handler and takes only the downloads this menu started.
  */
-export function createMediaDownloads({ dialog, shell, openDir, downloadsDir, t = nativeText.englishText.t, now = Date.now, fsSync = fs, log = () => {} }) {
+export function createMediaDownloads({ dialog, shell, openDir, downloadsDir, saved = () => {}, t = nativeText.englishText.t, now = Date.now, fsSync = fs, log = () => {} }) {
   const pending = new Map();
   const forget = (url) => pending.delete(url);
   const sweepOpened = () => {
@@ -129,7 +129,10 @@ export function createMediaDownloads({ dialog, shell, openDir, downloadsDir, t =
       if (now() - intent.at > PENDING_MS) return false;
       try {
         if (intent.mode === "open") openCopy(item);
-        else item.setSaveDialogOptions({ defaultPath: path.join(downloadsDir(), savedName(item)) });
+        else {
+          item.setSaveDialogOptions({ defaultPath: path.join(downloadsDir(), savedName(item)) });
+          item.once("done", (_event, state) => { if (state === "completed") saved(item.getSavePath()); });
+        }
       } catch (error) {
         item.cancel();
         log(`context menu download failed: ${error?.message ?? error}`);

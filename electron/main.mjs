@@ -42,7 +42,7 @@ import { missingPermissions } from "./lent-screen-failures.mjs";
 import { createScreenControl } from "./screen-control.mjs"; import { createAskPrompt } from "./ask-prompt.mjs";
 let startupScreen = null;
 let desktopTray = null, linuxTray = null; // Linux: an Open/Quit icon the window never hides into, since not every desktop shows it.
-import { collisionFreeDownloadPath, defaultSaveName, openFolder, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
+import { collisionFreeDownloadPath, createDownloadLocation, defaultSaveName, openFolder, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
 import { desktopViewerPermissionAllowed } from "./desktop-viewer-permissions.mjs";
 import { appPermissionHandlers, externalLinkUrl } from "./app-permissions.mjs";
 import { appFrameNavigationAllowed } from "./app-frame-guard.mjs";
@@ -1926,8 +1926,9 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
 function showContextMenu(win, params) {
   Menu.buildFromTemplate(contextMenuTemplate(params, { webContents: win.webContents, clipboard, downloads: mediaDownloads, t: nativeT })).popup({ window: win, frame: params.frame });
 }
+const downloadLocation = createDownloadLocation({ store: jsonFile(path.join(app.getPath("userData"), "download-location.json")), fallback: () => app.getPath("downloads"), log: slog });
 const mediaDownloads = createMediaDownloads({ dialog, shell, t: (...args) => nativeT(...args), log: slog,
-  openDir: () => path.join(app.getPath("temp"), "openmausbot-open-media"), downloadsDir: () => app.getPath("downloads") });
+  openDir: () => path.join(app.getPath("temp"), "openmausbot-open-media"), downloadsDir: () => downloadLocation.directory(), saved: file => downloadLocation.remember(file) });
 
 function createWindow({ deferNavigation = false } = {}) {
   const waitsForSkinSync = process.platform === "win32";
@@ -2229,7 +2230,7 @@ ipcMain.handle("desktop:export-diagnostics", localOrHome("desktop:export-diagnos
 ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event, rawPath) => {
   return withSavableFile(rawPath, { home: os.homedir() }, async ({ defaultName, copyTo }) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
-    const defaultPath = await defaultSaveName(app.getPath("downloads"), defaultName);
+    const defaultPath = await defaultSaveName(downloadLocation.directory(), defaultName);
     const choice = await dialog.showSaveDialog(parent ?? undefined, {
       title: nativeT("native.picker.saveWhere"),
       message: nativeT("native.picker.saveWhere"),
@@ -2239,6 +2240,7 @@ ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event,
     });
     if (choice.canceled || !choice.filePath) return null;
     await copyTo(choice.filePath);
+    downloadLocation.remember(choice.filePath);
     shell.showItemInFolder(choice.filePath);
     return choice.filePath;
   });
@@ -2815,8 +2817,8 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
   if (desktopShutdownStarted) return;
   session.defaultSession.on("will-download", (_event, item) => {
     if (mediaDownloads.claim(item)) return;
-    item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()) });
-    revealDownloadWhenDone(item, (filePath) => shell.showItemInFolder(filePath));
+    item.setSaveDialogOptions({ defaultPath: collisionFreeDownloadPath(downloadLocation.directory(), item.getFilename()) });
+    revealDownloadWhenDone(item, (filePath) => { downloadLocation.remember(filePath); shell.showItemInFolder(filePath); });
   });
   // Registry before lease: the lease and the child's OMB_DATA_DIR both follow a named environment.
   environmentsState = environmentsStore.read();

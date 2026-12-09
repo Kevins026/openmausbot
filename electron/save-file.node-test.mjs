@@ -6,7 +6,34 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { collisionFreeDownloadPath, defaultSaveName, htmlCopyName, openFolder, openHtmlCopy, openLogsFolder, resolveSavablePath, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
+import { collisionFreeDownloadPath, createDownloadLocation, defaultSaveName, htmlCopyName, openFolder, openHtmlCopy, openLogsFolder, resolveSavablePath, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
+import { jsonFile } from "./desktop-prefs.mjs";
+
+it("remembers the last successful save across restarts, ignores cancellation and falls back if the folder is gone", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omb-download-location-"));
+  try {
+    const chosen = path.join(dir, "chosen"); fs.mkdirSync(chosen);
+    const store = jsonFile(path.join(dir, "download-location.json"));
+    const make = () => createDownloadLocation({ store, fallback: () => dir });
+    const location = make();
+    assert.equal(location.directory(), dir);
+    location.remember(path.join(chosen, "report.pdf"));
+    assert.equal(make().directory(), chosen);
+    const item = new EventEmitter(); item.getSavePath = () => path.join(dir, "canceled.pdf");
+    revealDownloadWhenDone(item, file => location.remember(file)); item.emit("done", {}, "cancelled");
+    assert.equal(make().directory(), chosen);
+    fs.rmdirSync(chosen);
+    assert.equal(make().directory(), dir);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("keeps the current folder usable if preference writing fails", () => {
+  const log = [];
+  const location = createDownloadLocation({ store: { read: () => { throw Error("missing"); }, write: () => { throw Error("readonly"); } }, fallback: () => os.homedir(), log: line => log.push(line) });
+  location.remember(path.join(os.tmpdir(), "report.txt"));
+  assert.equal(location.directory(), os.tmpdir());
+  assert.equal(log.length, 1);
+});
 
 // Creating a symlink on Windows needs elevation or developer mode.
 const canSymlink = (() => {

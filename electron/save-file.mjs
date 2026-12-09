@@ -10,6 +10,25 @@ export function revealDownloadWhenDone(item, reveal) {
   });
 }
 
+export function createDownloadLocation({ store, fallback, log = () => {} }) {
+  let directory;
+  try { directory = store.read()?.directory; } catch {}
+  return {
+    directory() {
+      try {
+        if (typeof directory === "string" && path.isAbsolute(directory) && fs.statSync(directory).isDirectory()) return directory;
+      } catch {}
+      return fallback();
+    },
+    remember(file) {
+      if (typeof file !== "string" || !path.isAbsolute(file)) return;
+      directory = path.dirname(file);
+      try { store.write({ directory }); }
+      catch (error) { log(`Could not remember download folder: ${error?.message ?? error}`); }
+    },
+  };
+}
+
 function normalizeSourcePath(rawPath) {
   if (typeof rawPath !== "string" || !rawPath.trim()) {
     throw new Error("A file path is required");

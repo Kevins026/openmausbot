@@ -59,7 +59,7 @@ export function ProjectsPage() {
       <form onSubmit={event => { event.preventDefault(); if (status && name.trim() && !busy) void create(); }}><SettingsRows>
         <SettingRow title={t("projects.nameLabel")}><input className={`${SETTINGS_INPUT} max-w-[240px]`} aria-label={t("projects.nameLabel")}
           value={name} maxLength={60} disabled={busy} onChange={event => setName(event.target.value)} /></SettingRow>
-        <SettingRow title={t("projects.parent")}>
+        <SettingRow title={t("projects.parent")} subtitle={t("projects.parentHint")}>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2"><input className={`${SETTINGS_INPUT} min-w-0 max-w-[240px]`} aria-label={t("projects.parent")}
             value={parent} placeholder={status?.defaultParent} title={parent || status?.defaultParent} spellCheck={false} autoCapitalize="none" disabled={busy} onChange={event => setParent(event.target.value)} />
           {window.ogb?.pickFolder && <button type="button" className="ui-button shrink-0 whitespace-nowrap" disabled={busy || !status} onClick={() => void window.ogb?.pickFolder?.(parent || status?.defaultParent).then(chosen => { if (chosen) void saveParent(chosen); }).catch(cause => setErrors([failure(cause)]))}>{t("projects.choose")}</button>}

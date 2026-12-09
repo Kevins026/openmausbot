@@ -49,7 +49,7 @@ it("restores the saved parent after closing and reopening settings", async () =>
   });
   await mount();
   await act(async () => {
-    const input = host.querySelector<HTMLInputElement>('input[aria-label="Save in"]')!;
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Project parent folder"]')!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "D:/业务项目");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -57,7 +57,7 @@ it("restores the saved parent after closing and reopening settings", async () =>
   expect(saved).toBe("D:/业务项目");
   await act(async () => root.render(null));
   await mount();
-  expect(host.querySelector<HTMLInputElement>('input[aria-label="Save in"]')!.value).toBe(saved);
+  expect(host.querySelector<HTMLInputElement>('input[aria-label="Project parent folder"]')!.value).toBe(saved);
 });
 
 it("keeps the project name and refreshes an error message when the language changes", async () => {

@@ -145,16 +145,17 @@ function downloadItem({ url = VIDEO, filename = "file", mime = "video/mp4" } = {
 }
 
 function mediaDownloads(dir, clock = { now: 1_000 }) {
-  const opened = [], told = [], fetched = [];
+  const opened = [], told = [], fetched = [], saved = [];
   const downloads = createMediaDownloads({
     dialog: { showMessageBox: async (options) => told.push(options) },
     shell: { openPath: async (file) => { opened.push(file); return ""; } },
     openDir: () => path.join(dir, "open"),
     downloadsDir: () => path.join(dir, "Downloads"),
+    saved: file => saved.push(file),
     now: () => clock.now,
   });
   const webContents = { downloadURL: (url) => fetched.push(url) };
-  return { downloads, webContents, opened, told, fetched, clock };
+  return { downloads, webContents, opened, told, fetched, clock, saved };
 }
 
 test("Save As asks where to save, named for the video's type, and leaves other downloads to the app", () => {
@@ -172,6 +173,22 @@ test("Save As asks where to save, named for the video's type, and leaves other d
   } finally {
     done();
   }
+});
+
+test("only a completed Save As remembers its destination, not canceled saves or temporary open copies", () => {
+  const { dir, done } = scratch();
+  try {
+    const { downloads, webContents, saved } = mediaDownloads(dir);
+    for (const state of ["cancelled", "completed"]) {
+      downloads.start(webContents, VIDEO, "save");
+      const item = downloadItem(); item.getSavePath = () => path.join(dir, "chosen", "clip.mp4");
+      downloads.claim(item); item.emit("done", {}, state);
+    }
+    assert.deepEqual(saved, [path.join(dir, "chosen", "clip.mp4")]);
+    downloads.start(webContents, VIDEO, "open");
+    const item = downloadItem(); downloads.claim(item); item.emit("done", {}, "cancelled");
+    assert.equal(saved.length, 1);
+  } finally { done(); }
 });
 
 test("Open in Default App saves a private copy with its type's extension, then opens it", async () => {
