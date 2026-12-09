@@ -17,12 +17,32 @@ import type { Store } from "../store.ts";
 import { installSkill, listSkills, readSkillFile, resolveBotSkills, skillsSystemPrompt } from "../skills.ts";
 import { fakeGitHub } from "../testing/fake-github.ts";
 import { workspaceDir } from "../workspace.ts";
+import { skillNote } from "../skill-notes.ts";
 import { createBotSkillsRoutes } from "./bot-skills.ts";
 import { dispatchRoutes } from "./table.ts";
 
 const SKILL = "---\nname: pdf-forms\ndescription: Fills PDF forms.\n---\n\n# PDF forms\nRead references/fields.md, then run scripts/fill.py.\n";
 
 const servers: Server[] = [];
+
+describe("skill notes and portable batch routes", () => {
+  it("saves a note without enabling a skill, exports it, and skips conflicts on import", async () => {
+    const bot = `notes-${Math.random().toString(36).slice(2)}`, base = await serve(bot);
+    installSkill(bot, "fixture", [{ path: "SKILL.md", content: SKILL }]);
+    const response = await fetch(`${base}/api/bots/${bot}/skills/pdf-forms`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: "填写 PDF 表单" }) });
+    expect(response.status).toBe(200);
+    const listed = await (await fetch(`${base}/api/bots/${bot}/skills`)).json();
+    expect(listed.skills[0]).toMatchObject({ name: "pdf-forms", note: "填写 PDF 表单", enabled: false });
+    const bundle = await (await fetch(`${base}/api/bots/${bot}/skills?export=1&names=pdf-forms`)).json();
+    expect(bundle.skills[0].note).toBe("填写 PDF 表单");
+    const imported = await fetch(`${base}/api/bots/${bot}/skills`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bundle }) });
+    expect(await imported.json()).toMatchObject({ imported: [], skipped: ["pdf-forms"], errors: [] });
+    expect(skillNote(bot, "pdf-forms")).toBe("填写 PDF 表单");
+    const bad = await fetch(`${base}/api/bots/${bot}/skills/pdf-forms`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ note: "bad", enabled: true }) });
+    expect(bad.status).toBe(400);
+    expect(listSkills(bot)[0].enabled).toBe(false);
+  });
+});
 afterEach(async () => {
   provideGithubSignIn(null);
   vi.unstubAllGlobals();

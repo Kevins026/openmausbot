@@ -35,6 +35,7 @@ import { LendingReviewNotice } from "../bot-settings/MemorySection";
 import { useTeamMemoryEntries } from "../conversation-share/conversation-share";
 import type { SimplePageId } from "./page-registry";
 import { BotSwitch, buttonCls, Card, ItemRow, LinkRow, NoteRow, RadioRow, RowIcon, rowCls, RowText, SwitchRow, TextRow, TrashButton } from "./rows";
+import { SkillLabel, SkillManagement } from "../bot-settings/SkillManagement";
 import { useMemoryDoc } from "./use-memory-doc";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
@@ -292,6 +293,7 @@ export function SkillsPage({ bot }: PageContext) {
   return (
     <>
       {skillBurger && <SavedWorkflowsCard botId={bot.id} threadId={bot.threadId} />}
+      <SkillManagement key={bot.id} botId={bot.id} skills={skills.skills} onRefresh={skills.refresh} />
       <Card>
         {skills.loading ? (
           <NoteRow>{t("skills.loading")}</NoteRow>
@@ -301,7 +303,7 @@ export function SkillsPage({ bot }: PageContext) {
           <SwitchRow
             key={skill.name}
             data-panel-row={`skill:${skill.name}`}
-            title={onAllBots(skill) ? <>{skill.name}<span data-panel-tag="all-bots" title={t("skills.allBots.tagHint")} className="ml-1.5 rounded bg-ink/[0.06] px-1.5 py-px align-[1px] text-[11px] font-normal text-ink-secondary">{t("skills.allBots.tag")}</span></> : skill.name}
+            title={<><SkillLabel skill={skill} />{onAllBots(skill) && <span data-panel-tag="all-bots" title={t("skills.allBots.tagHint")} className="ml-1.5 rounded bg-ink/[0.06] px-1.5 py-px align-[1px] text-[11px] font-normal text-ink-secondary">{t("skills.allBots.tag")}</span>}</>}
             hint={skill.description || skill.source}
             label={t("botSettings.simple.skillToggle", { name: skill.name })}
             color={bot.color}
@@ -326,7 +328,7 @@ export function SkillsPage({ bot }: PageContext) {
       {project.length > 0 && (
         <Card label={t("botPanel.skills.project")} anchor="project-skills">
           {project.map((skill) => (
-            <ItemRow key={skill.name} data-panel-row={`project-skill:${skill.name}`} title={skill.name} hint={skill.description || skill.source} />
+            <ItemRow key={skill.name} data-panel-row={`project-skill:${skill.name}`} title={<SkillLabel skill={skill} />} hint={skill.description || skill.source} />
           ))}
         </Card>
       )}

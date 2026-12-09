@@ -5,6 +5,7 @@
 - [改动记录、构建、安装、回滚与云端开发](docs/custom-maintenance.md)
 - [WorkBuddy 与豆包接入](docs/workbuddy-doubao.md)
 - [关闭推广提醒及手机端边界](docs/quiet-reminders.md)
+- [技能备注与批量备份、导入](docs/skill-notes-and-backups.md)
 
 下方为上游项目说明。上游下载链接提供官方版本，不包含本仓库的定制修改。
 

@@ -13,9 +13,11 @@ import { OrgSkillsCard } from "./OrgSkillsCard";
 import { WriteCommandCard } from "./WriteCommandCard";
 import { Select } from "../Select";
 import { sameFields, useStoreSelector } from "@/state/store-select";
+import { SkillLabel, SkillManagement } from "./SkillManagement";
 
 export interface ManagedSkill {
   name: string;
+  note?: string;
   description: string;
   enabled: boolean;
   source: string;
@@ -449,6 +451,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <SkillManagement key={bot.id} botId={bot.id} skills={skills} onRefresh={refresh} />
       <div className="rounded-xl bg-card p-4">
         <div className="flex items-center gap-2">
           <BookOpen size={16} className="text-ink-secondary" />
@@ -529,7 +532,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
                     onClick={() => void view(skill)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="truncate font-mono text-[13px] text-ink">{skill.name}</div>
+                    <div className="font-mono text-[13px] text-ink"><SkillLabel skill={skill} /></div>
                     {(libraryOn || onAllBots(skill) || skill.origin === "imported" || inFolder(skill)) && (
                       <span
                         className="ml-1.5 rounded bg-control px-1 py-px font-mono text-[10px] uppercase tracking-wide text-ink-secondary"

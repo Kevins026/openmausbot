@@ -16,6 +16,8 @@ import type { BotRecord, Store } from "../store.ts";
 import { githubAudience } from "./github-sign-in.ts";
 import { withAllBotsOffer } from "./skills-for-all-bots.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+import { saveSkillNote, skillNote, SKILL_NOTE_MAX } from "../skill-notes.ts";
+import { exportSkillBundle, importSkillBundle, SKILL_BUNDLE_BODY_LIMIT } from "../skill-bundle.ts";
 
 export interface BotSkillsRouteDeps {
   store: Store;
@@ -54,24 +56,29 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       // The thread names a folder on disk: only one of this bot's own threads may pick it.
       const asked = url.searchParams.get("threadId");
       const threadId = asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId;
-      if (skillsLibraryEnabled(cfg)) {
-        const { skills, library } = listBotSkillsWithOrigin(m[1]!, store.bot(m[1])!.assignedSkills);
-        const names = new Set(skills.map((skill) => skill.name));
-        return json(res, 200, {
-          skills: withAllBotsOffer(bot, auth, [...skills, ...listBotSkills(bot, threadId).filter((skill) => !names.has(skill.name))]),
-          library,
-          assignedSkills: store.bot(m[1])!.assignedSkills,
-          staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),
-        });
+      const library = skillsLibraryEnabled(cfg) ? listBotSkillsWithOrigin(bot.id, bot.assignedSkills) : null;
+      const names = new Set(library?.skills.map(skill => skill.name));
+      const listed = [...(library?.skills ?? []), ...listBotSkills(bot, threadId).filter(skill => !names.has(skill.name))];
+      if (url.searchParams.get("export") === "1") {
+        try { return json(res, 200, exportSkillBundle(bot.id, listed, (url.searchParams.get("names") ?? "").split(",").filter(Boolean))); }
+        catch (error) { return json(res, 400, { error: error instanceof Error ? error.message : "Could not export skills" }); }
       }
       return json(res, 200, {
-        skills: withAllBotsOffer(bot, auth, listBotSkills(bot, threadId)),
+        skills: withAllBotsOffer(bot, auth, listed).map(skill => ({ ...skill, note: skillNote(bot.id, skill.name) })),
+        ...(library ? { library: library.library, assignedSkills: bot.assignedSkills } : {}),
         staged: listStagedSkillWrites(m[1]).map(stagedSkillListing),
       });
     }
     if (m && method === "POST") {
       if (!store.bot(m[1])) return json(res, 404, { error: "no such bot" });
-      const parsed = z.object({ source: z.string().min(1).max(2000) }).safeParse(await readBody(req));
+      const body = await readBody(req, SKILL_BUNDLE_BODY_LIMIT);
+      if (body && Object.hasOwn(body, "bundle")) {
+        const bot = store.bot(m[1])!;
+        const owned = skillsLibraryEnabled(cfg) ? listBotSkillsWithOrigin(bot.id, bot.assignedSkills).skills : [];
+        try { return json(res, 200, importSkillBundle(bot.id, body.bundle, [...owned, ...listBotSkills(bot)].map(skill => skill.name))); }
+        catch (error) { return json(res, 400, { error: error instanceof Error ? error.message : "Invalid skill backup" }); }
+      }
+      const parsed = z.object({ source: z.string().min(1).max(2000) }).safeParse(body);
       if (!parsed.success) return json(res, 400, { error: "source must be a GitHub or skills.sh URL, or owner/repo" });
       const fetched = await fetchSkillFromSource(parsed.data.source, fetch, undefined, () => skillImportToken(githubAudience(auth, team)));
       if ("error" in fetched) return json(res, 422, { error: fetched.error });
@@ -90,24 +97,32 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       return json(res, 200, { text });
     }
     if (m && method === "PATCH") {
-      const parsed = z.object({ enabled: z.boolean() }).safeParse(await readBody(req));
-      if (!parsed.success) return json(res, 400, { error: "enabled must be true or false" });
+      const parsed = z.object({ enabled: z.boolean().optional(), note: z.string().trim().max(SKILL_NOTE_MAX).optional() })
+        .refine(value => (value.enabled !== undefined) !== (value.note !== undefined)).safeParse(await readBody(req));
+      if (!parsed.success) return json(res, 400, { error: "Provide either enabled (boolean) or note (up to 160 characters)" });
       const bot = store.bot(m[1]);
       const shown = bot ? listBotSkills(bot).find((skill) => skill.name === m![2]) : undefined;
+      if (parsed.data.note !== undefined) {
+        const exists = shown || (bot && skillsLibraryEnabled(cfg) && listBotSkillsWithOrigin(bot.id, bot.assignedSkills).skills.some(skill => skill.name === m![2]));
+        if (!bot || !exists) return json(res, 404, { error: "no such skill" });
+        saveSkillNote(bot.id, m[2]!, parsed.data.note);
+        return json(res, 200, { note: skillNote(bot.id, m[2]!) });
+      }
+      const enabled = parsed.data.enabled!;
       // A skill from this computer, listed or removed from this bot, that none of its own or library skills shadows.
       if (bot && (shown ? (shown as { origin?: string }).origin === "imported" : Boolean(readImportedSkills()[m![2]!]))) {
-        const result = setImportedSkillEnabled(bot.id, m[2]!, parsed.data.enabled);
+        const result = setImportedSkillEnabled(bot.id, m[2]!, enabled);
         if ("error" in result) return json(res, 409, { error: result.error });
         return json(res, 200, { skill: result });
       }
       if (bot && listBotSkills(bot).some((skill) => skill.name === m![2] && "origin" in skill && skill.origin === "native")) {
-        const result = setNativeSkillEnabled(bot.id, m[2]!, parsed.data.enabled);
+        const result = setNativeSkillEnabled(bot.id, m[2]!, enabled);
         if ("error" in result) return json(res, 409, { error: result.error });
         const skill = listBotSkills(bot).find((entry) => entry.name === m![2]);
         if (!skill) return json(res, 404, { error: "no such skill" });
         return json(res, 200, { skill });
       }
-      const result = setSkillEnabled(m[1]!, m[2]!, parsed.data.enabled);
+      const result = setSkillEnabled(m[1]!, m[2]!, enabled);
       if ("error" in result) return json(res, 404, { error: result.error });
       return json(res, 200, { skill: result });
     }
