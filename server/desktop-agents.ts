@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { findCliCandidates, splitCliString } from "./env-path.ts";
 import { killCliTree, spawnCli } from "./procs.ts";
+import { workbuddyCli } from "../scripts/workbuddy-install.mjs";
 import type { InstanceConfigMap } from "./contracts.ts";
 
 export type DesktopAgent = "workbuddy" | "doubao";
@@ -35,7 +36,7 @@ function validatePath(path: string): string {
 export function desktopAgentInstalled(id: DesktopAgent, path: string): boolean {
   if (!path || !isAbsolute(path)) return false;
   return id === "workbuddy"
-    ? existsSync(join(path, "resources", "app.asar.unpacked", "cli", "bin", "codebuddy"))
+    ? !!workbuddyCli(path)
     : /\.(?:cmd|[cm]?js)$/i.test(path) && existsSync(path) && !statSync(path).isDirectory();
 }
 

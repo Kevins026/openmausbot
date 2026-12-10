@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_FLEET } from "../server/instance-fleets.ts";
+import { workbuddyCli } from "./workbuddy-install.mjs";
 
 export function agentInstances({ workbuddyDir, doubaoCli, node = process.execPath }) {
   const quote = (value) => `"${value.replaceAll("\\", "/")}"`;
@@ -48,7 +49,7 @@ function main() {
   }
   const workbuddyDir = resolve(option("--workbuddy-dir"));
   const doubaoCli = resolve(option("--doubao-cli"));
-  if (!existsSync(join(workbuddyDir, "resources/app.asar.unpacked/cli/bin/codebuddy"))) throw new Error("WorkBuddy CLI entry is missing.");
+  if (!workbuddyCli(workbuddyDir)) throw new Error("WorkBuddy CLI entry is missing.");
   if (!existsSync(doubaoCli)) throw new Error("Doubao CLI entry is missing.");
   const dataDir = resolve(argv.includes("--data-dir") ? option("--data-dir") : process.env.OMB_DATA_DIR || join(homedir(), ".openmausbot"));
   const file = join(dataDir, "config.json");

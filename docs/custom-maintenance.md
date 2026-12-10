@@ -150,6 +150,14 @@ corepack pnpm package:win
 
 ## GitHub 与云端后续开发
 
+### WorkBuddy 版本目录兼容（2026-12-10）
+
+WorkBuddy 5.12.3 的 Windows 安装使用 `activation.record` 和 `versions/<版本>/resources/app.asar.unpacked/cli/bin/codebuddy`。本地账号检测、登录和 ACP 启动现在共用目录解析器，按健康的激活记录选择实际 CLI；支持旧安装根目录和先前填写的版本子目录，拒绝异常或缺失的激活目标。安装根目录可继续填写 `E:/workbuddycn`，无需重新登录。
+
+4 个相关测试文件共 21 项通过，覆盖版本切换、已保存旧版本路径、未激活版本及异常记录；后台已重新打包。服务器全量类型检查仍有 `bot-skills.test.ts` 和 `projects.test.ts` 的既有 `unknown` 类型错误，本次未改这些文件。真实账号仅做状态检测，返回已登录，未向机器人发送测试消息。
+
+已安装到本机 0.1.187，备份后缀 `20261210-232413`；重新启动后，AI 设置中 WorkBuddy 和豆包均显示已登录。用户配置、桌面壳及手动更新保护保持不变；未发布新的 EXE 安装包。
+
 云端工作区克隆本仓库 `main`，安装上述 Node / pnpm 依赖即可继续修改与测试网页和服务器代码。Windows 的 WorkBuddy 安装路径、豆包登录和本机账号不会同步到 Linux 云端；Windows 桌面控制及安装包仍需在 Windows 验证。
 
 不要提交 `.openmausbot` 数据目录、`config.json`、令牌、Cookies、API Key、对话数据库、日志、程序备份、`node_modules`、临时预览目录及本机下载的安装包。源码、锁文件、测试、接入脚本和文档才是此维护记录的内容。

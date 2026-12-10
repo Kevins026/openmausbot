@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { workbuddyAuth } from "./desktop-agent-auth.mjs";
 import { workbuddyAcpBridge } from "./workbuddy-acp-bridge.mjs";
+import { workbuddyCli } from "./workbuddy-install.mjs";
 
 const root = resolve(process.argv[2] ?? process.env.OMB_WORKBUDDY_DIR ?? "");
-const entry = join(root, "resources", "app.asar.unpacked", "cli", "bin", "codebuddy");
-if (!existsSync(entry)) {
+const entry = workbuddyCli(root);
+if (!entry) {
   console.error("WorkBuddy CLI not found. Pass the WorkBuddy installation directory.");
   process.exit(1);
 }
